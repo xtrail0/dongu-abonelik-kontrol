@@ -725,7 +725,7 @@
       '<input type="password" id="sync-password" name="password" class="input" placeholder="En az 6 karakter" minlength="6" autocomplete="' + (authMode === 'signup' ? 'new-password' : 'current-password') + '" required>' +
       '</div>' +
       '<div class="sync-actions">' +
-      '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (busy ? 'İşleniyor...' : (authMode === 'signup' ? 'Kayıt Ol ve Kod Gönder' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
+      '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (busy ? 'İşleniyor...' : (authMode === 'signup' ? 'Kayıt Ol ve Eşitle' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
       '</div>' +
       '</form>' +
       '</div>'

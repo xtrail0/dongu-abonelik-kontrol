@@ -22,7 +22,7 @@ Popüler dijital aboneliklerini tek yerden takip etmeni sağlayan, **%100 çevri
   - Windows PC: Yerel Windows bildirimi (`ToastNotificationManager` + `NotifyIcon` yedeği).
 - **Aydınlık & Karanlık Mod:** Warm alabaster gündüz ve matte obsidian karanlık tema.
 - **Mobil Odaklı Deneyim:** Liquid Glass kayan alt bar (sürükleme yay animasyonlu), sabit spiral takvim + bağımsız kaydırılabilen aylık liste, kaydırınca başlıkla birleşik kapanıp açılan katalog arama barı, sürükleyerek kapatılan alt pencereler.
-- **İlk Açılış Girişi & Misafir Modu:** Uygulama ilk açıldığında **Giriş Yap / Kayıt Ol** ekranı sunar; isteyen **Misafir Olarak Devam Et** diyerek hesapsız kullanabilir ve dilediği zaman **Analiz** sekmesinden giriş yapabilir. Kayıt sırasında e-posta doğrulama kodu doğrudan uygulama içinden onaylanır.
+- **İlk Açılış Girişi & Misafir Modu:** Uygulama ilk açıldığında **Giriş Yap / Kayıt Ol** ekranı sunar; isteyen **Misafir Olarak Devam Et** diyerek hesapsız kullanabilir ve dilediği zaman **Analiz** sekmesinden giriş yapabilir. Kayıt olduktan hemen sonra bulut senkronizasyonu otomatik başlar.
 - **Otomatik Bulut Senkronizasyonu (PC ↔ Mobil):** **Supabase** üzerinden kullanıcı başına izole (RLS) olarak iki yönlü ve çakışma korumalı eşitlenir. Bildirim saati her cihazda ayrı tutulur.
 - **Yedekleme & Manuel Aktarım:** JSON dışa/içe aktarma, kopyala-yapıştır ve Android paylaşım menüsü.
 

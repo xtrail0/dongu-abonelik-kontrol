@@ -774,7 +774,7 @@
       '<form id="sync-auth-form" class="stack" data-mode="' + authMode + '">' +
       fieldsHTML +
       '<div class="sync-actions">' +
-      '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (busy ? 'İşleniyor...' : (authMode === 'signup' ? 'Kayıt Ol ve Kod Gönder' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
+      '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (busy ? 'İşleniyor...' : (authMode === 'signup' ? 'Kayıt Ol ve Eşitle' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
       '</div>' +
       '</form>' +
       '</div>'
