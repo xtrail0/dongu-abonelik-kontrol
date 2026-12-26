@@ -67,6 +67,12 @@
       mobileBtn.setAttribute('aria-label', valid === 'dark' ? 'Gündüz moduna geç' : 'Karanlık moduna geç');
     }
 
+    const gateThemeBtn = document.getElementById('auth-gate-theme-btn');
+    if (gateThemeBtn) {
+      gateThemeBtn.innerHTML = valid === 'dark' ? SUN_SVG : MOON_SVG;
+      gateThemeBtn.setAttribute('aria-label', valid === 'dark' ? 'Gündüz moduna geç' : 'Karanlık moduna geç');
+    }
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         root.classList.remove('theme-switching');
@@ -471,6 +477,46 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function renderAuthGate() {
+    const root = document.getElementById('auth-gate-root');
+    if (!root || !Dongu.Views.authGate) return;
+    if (Dongu.Sync && !Dongu.Sync.hasCompletedOnboarding()) {
+      root.innerHTML = Dongu.Views.authGate(ui);
+      root.setAttribute('aria-hidden', 'false');
+      const gateThemeBtn = document.getElementById('auth-gate-theme-btn');
+      if (gateThemeBtn) {
+        const isDark = getTheme() === 'dark';
+        gateThemeBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+      }
+    } else {
+      root.innerHTML = '';
+      root.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function dismissAuthGate() {
+    const root = document.getElementById('auth-gate-root');
+    const gate = document.getElementById('auth-gate');
+    if (!root || !gate) {
+      if (root) {
+        root.innerHTML = '';
+        root.setAttribute('aria-hidden', 'true');
+      }
+      return;
+    }
+    gate.classList.add('is-leaving');
+    setTimeout(() => {
+      root.innerHTML = '';
+      root.setAttribute('aria-hidden', 'true');
+      syncMobileNavPill(false);
+    }, 210);
+  }
+
+  function isAuthGateOpen() {
+    const root = document.getElementById('auth-gate-root');
+    return Boolean(root && root.getAttribute('aria-hidden') === 'false' && root.innerHTML);
+  }
+
   function bindEvents() {
     // Global click delegation
     document.addEventListener('click', (e) => {
@@ -657,7 +703,23 @@
         }
       } else if (action === 'set-sync-mode') {
         ui.syncAuthMode = el.getAttribute('data-mode') === 'signup' ? 'signup' : 'signin';
-        renderMain();
+        if (Dongu.Sync) Dongu.Sync.cancelPendingVerification();
+        if (isAuthGateOpen()) renderAuthGate();
+        else renderMain();
+      } else if (action === 'continue-as-guest') {
+        if (Dongu.Sync) Dongu.Sync.markOnboardingDone('guest');
+        dismissAuthGate();
+        toast('Misafir olarak devam ediliyor.');
+      } else if (action === 'resend-otp') {
+        if (Dongu.Sync) {
+          Dongu.Sync.resendSignUpCode().then((res) => {
+            if (res && res.ok) toast('Yeni doğrulama kodu gönderildi.');
+          });
+        }
+      } else if (action === 'cancel-otp') {
+        if (Dongu.Sync) Dongu.Sync.cancelPendingVerification();
+        if (isAuthGateOpen()) renderAuthGate();
+        else renderMain();
       } else if (action === 'sync-now') {
         if (Dongu.Sync) Dongu.Sync.syncNow({ silent: false });
       } else if (action === 'sync-signout') {
@@ -724,6 +786,21 @@
 
     // Forms submit
     document.addEventListener('submit', (e) => {
+      if (e.target.id === 'sync-otp-form') {
+        e.preventDefault();
+        if (!Dongu.Sync) return;
+        const otpEl = document.getElementById('sync-otp-input');
+        const code = otpEl ? otpEl.value : '';
+        const pendingEmail = Dongu.Sync.getStatus().pendingEmail;
+        Dongu.Sync.verifySignUpCode(pendingEmail, code).then((res) => {
+          if (res && res.ok) {
+            dismissAuthGate();
+            toast('Hesap doğrulandı ve eşitlendi.');
+            renderMain();
+          }
+        });
+        return;
+      }
       if (e.target.id === 'sync-auth-form') {
         e.preventDefault();
         if (!Dongu.Sync) return;
@@ -736,11 +813,15 @@
         op.then((res) => {
           if (res && res.ok) {
             if (res.needsConfirmation) {
-              toast('Doğrulama e-postası gönderildi.');
-              ui.syncAuthMode = 'signin';
-              renderMain();
+              toast('Doğrulama kodu e-postanıza gönderildi.');
+              if (isAuthGateOpen()) renderAuthGate();
+              else renderMain();
+              const otpInput = document.getElementById('sync-otp-input');
+              if (otpInput) otpInput.focus();
             } else {
+              dismissAuthGate();
               toast(mode === 'signup' ? 'Hesap oluşturuldu ve eşitlendi.' : 'Giriş yapıldı ve eşitlendi.');
+              renderMain();
             }
           }
         });
@@ -838,15 +919,24 @@
     });
     if (Dongu.Sync) {
       Dongu.Sync.onStatusChange(() => {
-        if (ui.view !== 'analytics' || Dongu.Modal.isOpen()) return;
         const activeId = document.activeElement ? document.activeElement.id : '';
-        if (activeId === 'sync-email' || activeId === 'sync-password') return;
+        const typingAuth = activeId === 'sync-email' || activeId === 'sync-password' || activeId === 'sync-otp-input';
+        if (isAuthGateOpen()) {
+          if (Dongu.Sync.hasCompletedOnboarding()) {
+            dismissAuthGate();
+          } else if (!typingAuth) {
+            renderAuthGate();
+          }
+          return;
+        }
+        if (ui.view !== 'analytics' || Dongu.Modal.isOpen() || typingAuth) return;
         renderMain();
       });
     }
-    renderMain();
-    if (Dongu.Notifications) Dongu.Notifications.init();
     if (Dongu.Sync) Dongu.Sync.init();
+    renderMain();
+    renderAuthGate();
+    if (Dongu.Notifications) Dongu.Notifications.init();
     requestAnimationFrame(() => syncMobileNavPill(false));
     registerServiceWorker();
   }

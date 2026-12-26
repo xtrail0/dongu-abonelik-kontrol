@@ -679,13 +679,84 @@
   /* =========================================================
      5. ANALYTICS & SETTINGS (OFFLINE + NATIVE SHARE)
      ========================================================= */
+  function renderSyncAuthBlock(ui, opts) {
+    const isGate = Boolean(opts && opts.isGate);
+    const syncSt = Dongu.Sync ? Dongu.Sync.getStatus() : { signedIn: false, email: '', state: 'idle', lastSyncedAt: 0, error: '', notice: '', pendingEmail: '' };
+    const authMode = ui && ui.syncAuthMode === 'signup' ? 'signup' : 'signin';
+    const busy = syncSt.state === 'syncing';
+    const fullCls = isGate ? ' auth-btn-full' : '';
+
+    if (syncSt.pendingEmail) {
+      return (
+        '<div class="stack">' +
+        (syncSt.error ? '<div class="form-error">' + esc(syncSt.error) + '</div>' : '') +
+        (syncSt.notice ? '<div class="sync-notice">' + esc(syncSt.notice) + '</div>' : '') +
+        '<div class="field-hint" style="font-size:12.5px;color:var(--ink-secondary);">Doğrulama adresi: <strong>' + esc(syncSt.pendingEmail) + '</strong></div>' +
+        '<form id="sync-otp-form" class="stack">' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="sync-otp-input">E-postadaki Doğrulama Kodu</label>' +
+        '<input type="text" id="sync-otp-input" class="input otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" required>' +
+        '</div>' +
+        '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Doğrulanıyor...' : 'Kodu Doğrula ve Devam Et') + '</button>' +
+        '</form>' +
+        '<div class="sync-actions" style="justify-content:space-between;">' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="resend-otp"' + (busy ? ' disabled' : '') + '>Kodu Tekrar Gönder</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="cancel-otp">Geri Dön</button>' +
+        '</div>' +
+        '</div>'
+      );
+    }
+
+    return (
+      '<div class="stack">' +
+      '<div class="sync-mode-tabs" role="tablist" aria-label="Hesap modu">' +
+      '<button type="button" class="sync-mode-tab' + (authMode === 'signin' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signin">Giriş Yap</button>' +
+      '<button type="button" class="sync-mode-tab' + (authMode === 'signup' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signup">Kayıt Ol</button>' +
+      '</div>' +
+      (syncSt.error ? '<div class="form-error">' + esc(syncSt.error) + '</div>' : '') +
+      (syncSt.notice ? '<div class="sync-notice">' + esc(syncSt.notice) + '</div>' : '') +
+      '<form id="sync-auth-form" class="stack" data-mode="' + authMode + '">' +
+      '<div class="form-group">' +
+      '<label class="form-label" for="sync-email">E-posta</label>' +
+      '<input type="email" id="sync-email" name="email" class="input" placeholder="ornek@mail.com" autocomplete="email" required>' +
+      '</div>' +
+      '<div class="form-group">' +
+      '<label class="form-label" for="sync-password">Şifre</label>' +
+      '<input type="password" id="sync-password" name="password" class="input" placeholder="En az 6 karakter" minlength="6" autocomplete="' + (authMode === 'signup' ? 'new-password' : 'current-password') + '" required>' +
+      '</div>' +
+      '<div class="sync-actions">' +
+      '<button type="submit" class="btn btn-primary btn-sm' + fullCls + '"' + (busy ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (busy ? 'İşleniyor...' : (authMode === 'signup' ? 'Kayıt Ol ve Kod Gönder' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
+      '</div>' +
+      '</form>' +
+      '</div>'
+    );
+  }
+
+  function renderAuthGate(ui) {
+    return (
+      '<div class="auth-gate" id="auth-gate">' +
+      '<button type="button" class="btn-icon btn-icon-bordered auth-gate-theme" data-action="toggle-theme" id="auth-gate-theme-btn" aria-label="Temayı değiştir"></button>' +
+      '<div class="auth-gate-card">' +
+      '<div class="auth-gate-head">' +
+      '<img src="./icons/icon.svg" alt="Döngü" class="brand-mark" width="44" height="44">' +
+      '<h1 class="auth-gate-title">Döngü</h1>' +
+      '<p class="auth-gate-sub">Aboneliklerini PC ve telefonda otomatik eşitlemek için giriş yap veya hesap oluştur.</p>' +
+      '</div>' +
+      renderSyncAuthBlock(ui, { isGate: true }) +
+      '<div class="auth-divider">veya</div>' +
+      '<button type="button" class="btn btn-secondary auth-btn-full" data-action="continue-as-guest">Misafir Olarak Devam Et</button>' +
+      '<p class="auth-gate-hint">Hesap açmadan cihaz içinde kullanabilir, dilediğin zaman Analiz sekmesinden giriş yapabilirsin.</p>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
   function renderAnalytics(ui) {
     const Store = Dongu.Store;
     const settings = Store.getSettings();
-    const syncSt = Dongu.Sync ? Dongu.Sync.getStatus() : { signedIn: false, email: '', state: 'idle', lastSyncedAt: 0, error: '', notice: '' };
-    const authMode = ui && ui.syncAuthMode === 'signup' ? 'signup' : 'signin';
+    const syncSt = Dongu.Sync ? Dongu.Sync.getStatus() : { signedIn: false, email: '', state: 'idle', lastSyncedAt: 0, error: '', notice: '', pendingEmail: '' };
     const syncBadge = !syncSt.signedIn
-      ? '<span class="badge badge-neutral">Bağlı Değil</span>'
+      ? (syncSt.pendingEmail ? '<span class="badge badge-warn">Kod Bekleniyor</span>' : '<span class="badge badge-neutral">Bağlı Değil</span>')
       : (syncSt.state === 'syncing'
         ? '<span class="badge badge-warn">Eşitleniyor...</span>'
         : (syncSt.state === 'offline'
@@ -712,25 +783,7 @@
         '<p class="field-hint">Eklediğiniz ve sildiğiniz abonelikler aynı hesapla giriş yapılan PC ve telefon arasında otomatik eşitlenir.</p>' +
         '</div>'
       : '<div class="stack">' +
-        '<div class="sync-mode-tabs" role="tablist" aria-label="Hesap modu">' +
-        '<button type="button" class="sync-mode-tab' + (authMode === 'signin' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signin">Giriş Yap</button>' +
-        '<button type="button" class="sync-mode-tab' + (authMode === 'signup' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signup">Kayıt Ol</button>' +
-        '</div>' +
-        (syncSt.error ? '<div class="form-error">' + esc(syncSt.error) + '</div>' : '') +
-        (syncSt.notice ? '<div class="sync-notice">' + esc(syncSt.notice) + '</div>' : '') +
-        '<form id="sync-auth-form" class="stack" data-mode="' + authMode + '">' +
-        '<div class="form-group">' +
-        '<label class="form-label" for="sync-email">E-posta</label>' +
-        '<input type="email" id="sync-email" name="email" class="input" placeholder="ornek@mail.com" autocomplete="email" required>' +
-        '</div>' +
-        '<div class="form-group">' +
-        '<label class="form-label" for="sync-password">Şifre</label>' +
-        '<input type="password" id="sync-password" name="password" class="input" placeholder="En az 6 karakter" minlength="6" autocomplete="' + (authMode === 'signup' ? 'new-password' : 'current-password') + '" required>' +
-        '</div>' +
-        '<div class="sync-actions">' +
-        '<button type="submit" class="btn btn-primary btn-sm"' + (syncSt.state === 'syncing' ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (syncSt.state === 'syncing' ? 'İşleniyor...' : (authMode === 'signup' ? 'Hesap Oluştur ve Bağla' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
-        '</div>' +
-        '</form>' +
+        renderSyncAuthBlock(ui, { isGate: false }) +
         '<p class="field-hint">Kendi hesabınızla giriş yaparak PC ve telefon arasında otomatik eşitleme açabilirsiniz.</p>' +
         '</div>';
     const metrics = Store.getSummaryMetrics();
@@ -910,6 +963,7 @@
     renderMonthSubscriptionsList: renderMonthSubscriptionsList,
     subscriptions: renderSubscriptions,
     catalog: renderCatalog,
-    analytics: renderAnalytics
+    analytics: renderAnalytics,
+    authGate: renderAuthGate
   };
 })(window);

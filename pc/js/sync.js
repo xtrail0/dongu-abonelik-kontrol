@@ -6,13 +6,15 @@
   const SUPABASE_URL = 'https://gplpdfxvnirfnvfbpgxo.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_Wo1TQg5QZ4WDXpxf-i_cNA_xXa2rfJA';
   const SESSION_KEY = 'dongu_sync_session_v1';
+  const ONBOARDING_KEY = 'dongu_onboarding_v1';
 
   let session = null;
   let status = {
     state: 'idle', // idle | syncing | synced | error | offline
     lastSyncedAt: 0,
     error: '',
-    notice: ''
+    notice: '',
+    pendingEmail: ''
   };
   let inFlight = null;
   let pushTimer = null;
@@ -69,6 +71,22 @@
     emitStatus();
   }
 
+  function hasCompletedOnboarding() {
+    if (session && session.access_token) return true;
+    try {
+      return Boolean(global.localStorage.getItem(ONBOARDING_KEY));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markOnboardingDone(mode) {
+    try {
+      global.localStorage.setItem(ONBOARDING_KEY, mode || 'done');
+    } catch (e) {}
+    emitStatus();
+  }
+
   function getStatus() {
     return {
       signedIn: Boolean(session && session.access_token && session.user && session.user.id),
@@ -76,7 +94,8 @@
       state: status.state,
       lastSyncedAt: status.lastSyncedAt,
       error: status.error,
-      notice: status.notice
+      notice: status.notice,
+      pendingEmail: status.pendingEmail || ''
     };
   }
 
@@ -112,6 +131,7 @@
     if (lower.includes('password should be at least')) return 'Şifre en az 6 karakter olmalıdır.';
     if (lower.includes('rate limit') || lower.includes('too many')) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.';
     if (lower.includes('invalid format') || lower.includes('unable to validate email')) return 'Geçerli bir e-posta adresi girin.';
+    if (lower.includes('token has expired') || lower.includes('token is invalid') || lower.includes('otp')) return 'Doğrulama kodu geçersiz veya süresi dolmuş.';
     if (lower.includes('failed to fetch') || lower.includes('networkerror')) return 'İnternet bağlantısı kurulamadı.';
     return text || 'İşlem sırasında bir hata oluştu.';
   }
@@ -180,13 +200,15 @@
       const next = normalizeSession(data);
       if (next) {
         saveSession(next);
-        setStatus({ state: 'synced', error: '', notice: '' });
+        status.pendingEmail = '';
+        markOnboardingDone('auth');
+        setStatus({ state: 'synced', error: '', notice: '', pendingEmail: '' });
         await syncNow({ silent: true });
         return { ok: true, needsConfirmation: false };
       }
 
-      const confirmMsg = 'Doğrulama e-postası gönderildi. E-postadaki bağlantıyı onayladıktan sonra Giriş Yap sekmesinden giriş yapın.';
-      setStatus({ state: 'idle', error: '', notice: confirmMsg });
+      const confirmMsg = 'Doğrulama kodu e-posta adresinize gönderildi. E-postadaki kodu aşağıya girin.';
+      setStatus({ state: 'idle', error: '', notice: confirmMsg, pendingEmail: cleanEmail });
       return { ok: true, needsConfirmation: true };
     } catch (e) {
       const errMsg = mapAuthError(e && e.message);
@@ -224,7 +246,9 @@
       }
 
       saveSession(next);
-      setStatus({ state: 'syncing', error: '', notice: '' });
+      status.pendingEmail = '';
+      markOnboardingDone('auth');
+      setStatus({ state: 'syncing', error: '', notice: '', pendingEmail: '' });
       await syncNow({ silent: false });
       return { ok: true };
     } catch (e) {
@@ -232,6 +256,86 @@
       setStatus({ state: 'error', error: errMsg, notice: '' });
       return { ok: false, error: errMsg };
     }
+  }
+
+  async function verifySignUpCode(email, code) {
+    const cleanEmail = String(email || status.pendingEmail || '').trim().toLowerCase();
+    const cleanCode = String(code || '').replace(/\s+/g, '');
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setStatus({ error: 'E-posta adresi bulunamadı. Geri dönüp tekrar deneyin.', notice: '' });
+      return { ok: false };
+    }
+    if (cleanCode.length < 6) {
+      setStatus({ error: 'Lütfen e-postadaki doğrulama kodunu eksiksiz girin.', notice: '' });
+      return { ok: false };
+    }
+
+    setStatus({ state: 'syncing', error: '', notice: '' });
+    const types = ['signup', 'email'];
+    let lastError = 'Kod geçersiz veya süresi dolmuş. Kodu kontrol edin veya tekrar gönderin.';
+
+    for (let i = 0; i < types.length; i++) {
+      try {
+        const res = await global.fetch(SUPABASE_URL + '/auth/v1/verify', {
+          method: 'POST',
+          headers: authHeaders(null),
+          body: JSON.stringify({
+            email: cleanEmail,
+            token: cleanCode,
+            type: types[i]
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const next = normalizeSession(data);
+          if (next) {
+            saveSession(next);
+            markOnboardingDone('auth');
+            setStatus({ state: 'synced', error: '', notice: '', pendingEmail: '' });
+            await syncNow({ silent: true });
+            return { ok: true };
+          }
+        } else {
+          lastError = mapAuthError(data.msg || data.error_description || data.message || data.error);
+          if (res.status !== 400 && res.status !== 403) break;
+        }
+      } catch (e) {
+        lastError = mapAuthError(e && e.message);
+        break;
+      }
+    }
+
+    setStatus({ state: 'error', error: lastError });
+    return { ok: false, error: lastError };
+  }
+
+  async function resendSignUpCode(email) {
+    const cleanEmail = String(email || status.pendingEmail || '').trim().toLowerCase();
+    if (!cleanEmail) return { ok: false };
+    setStatus({ state: 'syncing', error: '', notice: '' });
+    try {
+      const res = await global.fetch(SUPABASE_URL + '/auth/v1/resend', {
+        method: 'POST',
+        headers: authHeaders(null),
+        body: JSON.stringify({ type: 'signup', email: cleanEmail })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = mapAuthError(data.msg || data.error_description || data.message || data.error);
+        setStatus({ state: 'error', error: errMsg });
+        return { ok: false, error: errMsg };
+      }
+      setStatus({ state: 'idle', error: '', notice: 'Yeni doğrulama kodu e-posta adresinize gönderildi.' });
+      return { ok: true };
+    } catch (e) {
+      const errMsg = mapAuthError(e && e.message);
+      setStatus({ state: 'error', error: errMsg });
+      return { ok: false, error: errMsg };
+    }
+  }
+
+  function cancelPendingVerification() {
+    setStatus({ state: 'idle', pendingEmail: '', error: '', notice: '' });
   }
 
   async function signOut() {
@@ -400,8 +504,13 @@
   Dongu.Sync = {
     getStatus: getStatus,
     onStatusChange: onStatusChange,
+    hasCompletedOnboarding: hasCompletedOnboarding,
+    markOnboardingDone: markOnboardingDone,
     signUp: signUp,
     signIn: signIn,
+    verifySignUpCode: verifySignUpCode,
+    resendSignUpCode: resendSignUpCode,
+    cancelPendingVerification: cancelPendingVerification,
     signOut: signOut,
     syncNow: syncNow,
     schedulePush: schedulePush,
