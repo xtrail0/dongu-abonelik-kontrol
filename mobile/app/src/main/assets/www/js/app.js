@@ -1,0 +1,757 @@
+(function (global) {
+  'use strict';
+
+  const Dongu = (global.Dongu = global.Dongu || {});
+
+  const VIEW_TITLES = {
+    overview: 'Özet',
+    calendar: 'Takvim',
+    subscriptions: 'Abonelikler',
+    catalog: 'Katalog',
+    analytics: 'Analiz'
+  };
+
+  const SUN_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="4"/>' +
+    '<path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>' +
+    '</svg>';
+
+  const MOON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>' +
+    '</svg>';
+
+  const today = Dongu.Store.startOfToday();
+  const ui = {
+    view: 'overview',
+    calYear: today.getFullYear(),
+    calMonth: today.getMonth(),
+    selectedDateStr: Dongu.Store.toDateStr(today),
+    subSearch: '',
+    subCategory: 'Tümü',
+    subSort: 'next',
+    catSearch: '',
+    catFilter: 'Tümü',
+    calListSort: 'date'
+  };
+
+  function getTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+
+  function applyTheme(theme) {
+    const valid = theme === 'dark' ? 'dark' : 'light';
+    const isDark = valid === 'dark';
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    root.setAttribute('data-theme', valid);
+
+    if (global.AndroidBridge) {
+      try {
+        if (typeof global.AndroidBridge.saveTheme === 'function') {
+          global.AndroidBridge.saveTheme(valid);
+        }
+        if (typeof global.AndroidBridge.setSystemTheme === 'function') {
+          global.AndroidBridge.setSystemTheme(isDark);
+        }
+      } catch (e) {}
+    }
+    try { global.localStorage.setItem(Dongu.Store.THEME_KEY, valid); } catch (e) {}
+
+    const meta = document.getElementById('meta-theme-color');
+    if (meta) meta.setAttribute('content', isDark ? '#0E0E0F' : '#F6F5F2');
+
+    const mobileBtn = document.getElementById('mobile-theme-btn');
+    if (mobileBtn) {
+      mobileBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+      mobileBtn.setAttribute('aria-label', isDark ? 'Gündüz moduna geç' : 'Karanlık moduna geç');
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    });
+  }
+
+  function toast(message) {
+    if (global.AndroidBridge && typeof global.AndroidBridge.showToast === 'function') {
+      try {
+        global.AndroidBridge.showToast(String(message));
+        return;
+      } catch (e) {}
+    }
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 180ms ease';
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
+    }, 2400);
+  }
+
+  let pillGlideTimer = null;
+  let lastPillView = null;
+  let isNavScrubbing = false;
+
+  function syncMobileNavPill(animate) {
+    if (isNavScrubbing) return;
+    const nav = document.getElementById('mobile-nav');
+    const pill = document.getElementById('mobile-nav-pill');
+    if (!nav || !pill) return;
+    const activeBtn = nav.querySelector('.mobile-nav-item.active');
+    if (!activeBtn) return;
+
+    const targetLeft = activeBtn.offsetLeft;
+    const targetWidth = activeBtn.offsetWidth;
+    if (targetWidth <= 0) return;
+
+    if (!animate) {
+      const prevTransition = pill.style.transition;
+      pill.style.transition = 'none';
+      pill.style.width = targetWidth + 'px';
+      pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0)';
+      pill.getBoundingClientRect();
+      pill.style.transition = prevTransition || '';
+      lastPillView = ui.view;
+      return;
+    }
+
+    const changed = lastPillView !== null && lastPillView !== ui.view;
+    lastPillView = ui.view;
+
+    pill.style.width = targetWidth + 'px';
+    pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0)';
+
+    if (changed) {
+      pill.classList.add('is-gliding');
+      if (pillGlideTimer) clearTimeout(pillGlideTimer);
+      pillGlideTimer = setTimeout(() => {
+        pill.classList.remove('is-gliding');
+        pillGlideTimer = null;
+      }, 170);
+
+      activeBtn.classList.remove('pop');
+      activeBtn.getBoundingClientRect();
+      activeBtn.classList.add('pop');
+    }
+  }
+
+  function bindLiquidNavScrub() {
+    const nav = document.getElementById('mobile-nav');
+    const pill = document.getElementById('mobile-nav-pill');
+    if (!nav || !pill) return;
+    const pillInner = pill.querySelector('.mobile-nav-pill-inner');
+
+    let scrub = null;
+    let scrubRaf = null;
+    let currentX = 0;
+    let targetX = 0;
+    let currentStretch = 0;
+
+    function clearScrubHover() {
+      nav.querySelectorAll('.mobile-nav-item.is-scrub-hover').forEach((el) => {
+        el.classList.remove('is-scrub-hover');
+      });
+    }
+
+    function stopScrubLoop() {
+      if (scrubRaf !== null) {
+        cancelAnimationFrame(scrubRaf);
+        scrubRaf = null;
+      }
+    }
+
+    function stepScrub() {
+      if (!scrub || !scrub.activeDrag) {
+        scrubRaf = null;
+        return;
+      }
+      const dx = targetX - currentX;
+      currentX += dx * 0.34;
+      const desiredStretch = Math.min(0.22, Math.abs(dx) * 0.011);
+      currentStretch += (desiredStretch - currentStretch) * 0.28;
+
+      pill.style.transform = 'translate3d(' + currentX.toFixed(1) + 'px, 0, 0)';
+      if (pillInner) {
+        const sx = 1.06 + currentStretch;
+        const sy = 1.03 - currentStretch * 0.42;
+        pillInner.style.transform = 'scaleX(' + sx.toFixed(3) + ') scaleY(' + sy.toFixed(3) + ')';
+      }
+      scrubRaf = requestAnimationFrame(stepScrub);
+    }
+
+    function getItemAtX(clientX) {
+      const items = nav.querySelectorAll('.mobile-nav-item');
+      for (let i = 0; i < items.length; i++) {
+        const r = items[i].getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right) return items[i];
+      }
+      if (!items.length) return null;
+      const firstR = items[0].getBoundingClientRect();
+      return clientX < firstR.left ? items[0] : items[items.length - 1];
+    }
+
+    nav.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      const btn = e.target.closest('.mobile-nav-item');
+      if (!btn) return;
+      scrub = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        activeDrag: false,
+        lastView: ui.view
+      };
+    });
+
+    nav.addEventListener('pointermove', (e) => {
+      if (!scrub || e.pointerId !== scrub.pointerId) return;
+      const navRect = nav.getBoundingClientRect();
+      const firstItem = nav.querySelector('.mobile-nav-item');
+      const itemW = firstItem ? firstItem.offsetWidth : 70;
+      const minX = 5;
+      const maxX = Math.max(minX, navRect.width - itemW - 5);
+      const rawX = e.clientX - navRect.left - itemW / 2;
+      const clampedX = Math.max(minX, Math.min(maxX, rawX));
+
+      const dx = Math.abs(e.clientX - scrub.startX);
+      if (!scrub.activeDrag && dx > 8) {
+        scrub.activeDrag = true;
+        isNavScrubbing = true;
+        const activeBtn = nav.querySelector('.mobile-nav-item.active');
+        currentX = activeBtn ? activeBtn.offsetLeft : clampedX;
+        targetX = clampedX;
+        currentStretch = 0;
+        pill.style.width = itemW + 'px';
+        pill.classList.add('is-scrubbing');
+        try { nav.setPointerCapture(e.pointerId); } catch (err) {}
+        stopScrubLoop();
+        scrubRaf = requestAnimationFrame(stepScrub);
+      }
+      if (!scrub.activeDrag) return;
+
+      targetX = clampedX;
+      const hovered = getItemAtX(e.clientX);
+      if (hovered) {
+        clearScrubHover();
+        hovered.classList.add('is-scrub-hover');
+        const hv = hovered.getAttribute('data-view');
+        if (hv && hv !== scrub.lastView) {
+          scrub.lastView = hv;
+          ui.view = hv;
+          requestAnimationFrame(() => {
+            if (!scrub || scrub.lastView !== hv) return;
+            renderMain();
+          });
+        }
+      }
+      e.preventDefault();
+    });
+
+    function endScrub(e) {
+      if (!scrub || (e && e.pointerId !== scrub.pointerId)) return;
+      const wasDrag = scrub.activeDrag;
+      const pid = scrub.pointerId;
+      scrub = null;
+      stopScrubLoop();
+      clearScrubHover();
+      if (pillInner) pillInner.style.transform = '';
+      if (wasDrag) {
+        isNavScrubbing = false;
+        try { nav.releasePointerCapture(pid); } catch (err) {}
+        pill.classList.remove('is-scrubbing');
+        syncMobileNavPill(true);
+      }
+    }
+
+    nav.addEventListener('pointerup', endScrub);
+    nav.addEventListener('pointercancel', endScrub);
+    global.addEventListener('resize', () => syncMobileNavPill(false));
+  }
+
+  function updateShellChrome(animatePill) {
+    const mobileTitle = document.getElementById('mobile-page-title');
+    if (mobileTitle) mobileTitle.textContent = VIEW_TITLES[ui.view] || 'Döngü';
+    document.querySelectorAll('[data-action="navigate"]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-view') === ui.view);
+    });
+    syncMobileNavPill(Boolean(animatePill));
+  }
+
+  function animateHeroTotal(amountText, subtitle, dir) {
+    const amtEl = document.getElementById('cal-hero-amount');
+    const subEl = document.getElementById('cal-hero-sub');
+    if (subEl) subEl.textContent = subtitle;
+    if (!amtEl) return;
+
+    const outAnim = dir >= 0 ? 'calOdometerOutUp' : 'calOdometerOutDown';
+    const inAnim = dir >= 0 ? 'calOdometerInUp' : 'calOdometerInDown';
+
+    amtEl.style.animation = outAnim + ' 160ms cubic-bezier(0.4, 0, 1, 1) forwards';
+    setTimeout(() => {
+      amtEl.textContent = amountText;
+      amtEl.style.animation = inAnim + ' 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards';
+    }, 150);
+  }
+
+  let pendingRenderAfterModal = false;
+  let catalogScrollLastY = 0;
+  let catalogScrollAcc = 0;
+
+  function refreshCalendarInPlace() {
+    if (ui.view !== 'calendar') return;
+    const sheetEl = document.getElementById('cal-sheet-current');
+    if (sheetEl && Dongu.Views.renderCalendarSheet) {
+      sheetEl.innerHTML = Dongu.Views.renderCalendarSheet(ui.calYear, ui.calMonth, ui.selectedDateStr);
+    }
+    if (Dongu.Views.getCalendarHeroData) {
+      const hero = Dongu.Views.getCalendarHeroData(ui.calYear, ui.calMonth);
+      const amtEl = document.getElementById('cal-hero-amount');
+      const subEl = document.getElementById('cal-hero-sub');
+      if (amtEl) amtEl.textContent = hero.amountText;
+      if (subEl) subEl.textContent = hero.subtitle;
+    }
+    const listEl = document.getElementById('cal-month-list');
+    if (listEl && Dongu.Views.renderMonthSubscriptionsList) {
+      listEl.innerHTML = Dongu.Views.renderMonthSubscriptionsList(ui.calYear, ui.calMonth, ui.calListSort);
+    }
+    updateShellChrome(false);
+  }
+
+  function syncCalendarToDate(dateStr) {
+    const dt = Dongu.Store.parseDateStr(dateStr);
+    if (!dt) return;
+    ui.selectedDateStr = dateStr;
+    if (ui.view === 'calendar') {
+      ui.calYear = dt.getFullYear();
+      ui.calMonth = dt.getMonth();
+      refreshCalendarInPlace();
+    }
+  }
+
+  function onModalClosed() {
+    if (!pendingRenderAfterModal) return;
+    pendingRenderAfterModal = false;
+    if (ui.view === 'calendar') {
+      refreshCalendarInPlace();
+    } else {
+      renderMain();
+    }
+  }
+
+  function bindCatalogStickyHeader() {
+    const main = document.getElementById('app-main');
+    if (!main) return;
+    main.addEventListener('scroll', () => {
+      if (ui.view !== 'catalog') return;
+      const bar = document.getElementById('catalog-sticky-bar');
+      if (!bar) return;
+      const y = main.scrollTop;
+      const dy = y - catalogScrollLastY;
+      catalogScrollLastY = y;
+
+      const searchFocused = document.activeElement && document.activeElement.id === 'cat-search-input';
+      if (y <= 28 || searchFocused) {
+        catalogScrollAcc = 0;
+        bar.classList.remove('is-hidden');
+        return;
+      }
+
+      if ((dy > 0 && catalogScrollAcc < 0) || (dy < 0 && catalogScrollAcc > 0)) {
+        catalogScrollAcc = 0;
+      }
+      catalogScrollAcc += dy;
+
+      if (catalogScrollAcc > 18 && y > 72) {
+        bar.classList.add('is-hidden');
+      } else if (catalogScrollAcc < -12) {
+        bar.classList.remove('is-hidden');
+      }
+    }, { passive: true });
+  }
+
+  function renderMain(preserveFocusId) {
+    const main = document.getElementById('app-main');
+    if (!main) return;
+    const renderer = Dongu.Views[ui.view] || Dongu.Views.overview;
+    let cursorPos = null;
+
+    if (preserveFocusId) {
+      const active = document.getElementById(preserveFocusId);
+      if (active && typeof active.selectionStart === 'number') cursorPos = active.selectionStart;
+    }
+
+    main.classList.toggle('is-calendar-view', ui.view === 'calendar');
+    main.classList.toggle('is-catalog-view', ui.view === 'catalog');
+    main.innerHTML = renderer(ui);
+    updateShellChrome(lastPillView !== ui.view);
+    catalogScrollLastY = main.scrollTop || 0;
+    catalogScrollAcc = 0;
+
+    if (ui.view === 'calendar' && Dongu.CalendarPeel) {
+      const stage = document.getElementById('cal-stage');
+      if (stage) {
+        Dongu.CalendarPeel.attach(stage, {
+          renderTargetSheet: function (dir, targetOverride) {
+            const target = targetOverride || getOffsetMonth(ui.calYear, ui.calMonth, dir);
+            return Dongu.Views.renderCalendarSheet(target.year, target.month, ui.selectedDateStr);
+          },
+          onCommit: function (dir, sheetEl, targetOverride) {
+            const target = targetOverride || getOffsetMonth(ui.calYear, ui.calMonth, dir);
+            ui.calYear = target.year;
+            ui.calMonth = target.month;
+            if (sheetEl) {
+              sheetEl.innerHTML = Dongu.Views.renderCalendarSheet(ui.calYear, ui.calMonth, ui.selectedDateStr);
+            }
+            if (Dongu.Views.getCalendarHeroData) {
+              const hero = Dongu.Views.getCalendarHeroData(ui.calYear, ui.calMonth);
+              animateHeroTotal(hero.amountText, hero.subtitle, dir);
+            }
+            const listEl = document.getElementById('cal-month-list');
+            if (listEl && Dongu.Views.renderMonthSubscriptionsList) {
+              listEl.innerHTML = Dongu.Views.renderMonthSubscriptionsList(ui.calYear, ui.calMonth, ui.calListSort);
+              listEl.scrollTop = 0;
+            }
+            if (!sheetEl) renderMain();
+          }
+        });
+      }
+    }
+
+    if (preserveFocusId) {
+      const next = document.getElementById(preserveFocusId);
+      if (next) {
+        next.focus();
+        if (cursorPos !== null && typeof next.setSelectionRange === 'function') {
+          try { next.setSelectionRange(cursorPos, cursorPos); } catch (e) {}
+        }
+      }
+    }
+  }
+
+  function navigate(view) {
+    if (!Dongu.Views[view]) return;
+    ui.view = view;
+    renderMain();
+    const main = document.getElementById('app-main');
+    if (main) main.scrollTop = 0;
+    catalogScrollLastY = 0;
+    catalogScrollAcc = 0;
+  }
+
+  function getOffsetMonth(year, month, delta) {
+    let m = month + delta;
+    let y = year;
+    if (m < 0) {
+      m = 11;
+      y -= 1;
+    } else if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+    return { year: y, month: m };
+  }
+
+  function handleAndroidBack() {
+    if (Dongu.Modal && Dongu.Modal.isOpen()) {
+      Dongu.Modal.close();
+      return true;
+    }
+    if (ui.view !== 'overview') {
+      navigate('overview');
+      return true;
+    }
+    return false;
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const action = el.getAttribute('data-action');
+
+      if (action === 'navigate') {
+        navigate(el.getAttribute('data-view'));
+      } else if (action === 'toggle-theme') {
+        applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+      } else if (action === 'open-add-modal') {
+        const preDate = el.getAttribute('data-date') || Dongu.Store.toDateStr(Dongu.Store.startOfToday());
+        Dongu.Modal.openAdd({ billingDate: preDate }, (kind, sub) => {
+          if (sub && ui.view === 'calendar') {
+            ui.selectedDateStr = sub.billingDate;
+            const dt = Dongu.Store.parseDateStr(sub.billingDate);
+            if (dt) { ui.calYear = dt.getFullYear(); ui.calMonth = dt.getMonth(); }
+          }
+          renderMain();
+        });
+      } else if (action === 'add-from-catalog') {
+        const sid = el.getAttribute('data-service-id');
+        const pidx = Number(el.getAttribute('data-plan-index'));
+        const service = Dongu.Catalog.getServiceById(sid);
+        if (service && service.plans && service.plans[pidx]) {
+          const plan = service.plans[pidx];
+          Dongu.Modal.openAdd({
+            brandId: service.id,
+            name: service.name,
+            plan: plan.name,
+            price: plan.price,
+            currency: plan.currency || 'TRY',
+            cycle: plan.cycle,
+            category: service.category,
+            billingDate: Dongu.Store.toDateStr(Dongu.Store.startOfToday())
+          });
+        }
+      } else if (action === 'edit-sub') {
+        Dongu.Modal.openEdit(el.getAttribute('data-id'));
+      } else if (action === 'toggle-sub') {
+        const updated = Dongu.Store.toggleStatus(el.getAttribute('data-id'));
+        if (updated) toast(updated.name + (updated.status === 'active' ? ' aktif edildi.' : ' duraklatıldı.'));
+      } else if (action === 'delete-sub') {
+        const id = el.getAttribute('data-id');
+        const sub = Dongu.Store.getSubscriptionById(id);
+        if (!sub) return;
+        if (global.confirm('"' + sub.name + '" aboneliğini silmek istediğinize emin misiniz?')) {
+          Dongu.Store.deleteSubscription(id);
+          toast(sub.name + ' silindi.');
+        }
+      } else if (action === 'clear-demo') {
+        Dongu.Store.clearDemoSubscriptions();
+        toast('Örnekler temizlendi.');
+      } else if (action === 'dismiss-demo') {
+        Dongu.Store.dismissDemoBanner();
+      } else if (action === 'cal-prev') {
+        if (!Dongu.CalendarPeel || !Dongu.CalendarPeel.turn(-1)) {
+          const target = getOffsetMonth(ui.calYear, ui.calMonth, -1);
+          ui.calYear = target.year; ui.calMonth = target.month;
+          renderMain();
+        }
+      } else if (action === 'cal-next') {
+        if (!Dongu.CalendarPeel || !Dongu.CalendarPeel.turn(1)) {
+          const target = getOffsetMonth(ui.calYear, ui.calMonth, 1);
+          ui.calYear = target.year; ui.calMonth = target.month;
+          renderMain();
+        }
+      } else if (action === 'toggle-cal-sort') {
+        ui.calListSort = ui.calListSort === 'amount' ? 'date' : 'amount';
+        const listEl = document.getElementById('cal-month-list');
+        if (listEl && Dongu.Views.renderMonthSubscriptionsList) {
+          listEl.innerHTML = Dongu.Views.renderMonthSubscriptionsList(ui.calYear, ui.calMonth, ui.calListSort);
+        }
+      } else if (action === 'open-day-detail') {
+        const ds = el.getAttribute('data-date');
+        if (ds) {
+          ui.selectedDateStr = ds;
+          Dongu.Modal.openDayDetail(ds);
+        }
+      } else if (action === 'cal-today') {
+        const now = Dongu.Store.startOfToday();
+        const ny = now.getFullYear();
+        const nm = now.getMonth();
+        const curKey = ui.calYear * 12 + ui.calMonth;
+        const nowKey = ny * 12 + nm;
+        ui.selectedDateStr = Dongu.Store.toDateStr(now);
+        if (curKey === nowKey) return;
+        const dir = nowKey > curKey ? 1 : -1;
+        if (!Dongu.CalendarPeel || !Dongu.CalendarPeel.turnTo(ny, nm, dir)) {
+          ui.calYear = ny;
+          ui.calMonth = nm;
+          refreshCalendarInPlace();
+        }
+      } else if (action === 'select-cal-date') {
+        if (Dongu.CalendarPeel && Dongu.CalendarPeel.shouldSuppressClick()) return;
+        const ds = el.getAttribute('data-date');
+        if (ds) {
+          ui.selectedDateStr = ds;
+          const dt = Dongu.Store.parseDateStr(ds);
+          if (dt && (dt.getFullYear() !== ui.calYear || dt.getMonth() !== ui.calMonth)) {
+            ui.calYear = dt.getFullYear();
+            ui.calMonth = dt.getMonth();
+            refreshCalendarInPlace();
+          }
+          Dongu.Modal.openDayDetail(ds);
+        }
+      } else if (action === 'jump-calendar-date') {
+        const ds = el.getAttribute('data-date');
+        if (ds) {
+          const dt = Dongu.Store.parseDateStr(ds);
+          if (dt) { ui.calYear = dt.getFullYear(); ui.calMonth = dt.getMonth(); ui.selectedDateStr = ds; }
+        }
+        navigate('calendar');
+      } else if (action === 'jump-month') {
+        const y = Number(el.getAttribute('data-year'));
+        const m = Number(el.getAttribute('data-month'));
+        if (Number.isFinite(y) && Number.isFinite(m)) {
+          ui.calYear = y; ui.calMonth = m;
+          ui.selectedDateStr = Dongu.Store.toDateStr(new Date(y, m, 1));
+          navigate('calendar');
+        }
+      } else if (action === 'filter-sub-cat') {
+        ui.subCategory = el.getAttribute('data-cat') || 'Tümü';
+        renderMain();
+      } else if (action === 'filter-cat-cat') {
+        ui.catFilter = el.getAttribute('data-cat') || 'Tümü';
+        renderMain();
+      } else if (action === 'share-backup') {
+        const json = Dongu.Store.exportJSON();
+        if (global.AndroidBridge && typeof global.AndroidBridge.shareBackup === 'function') {
+          try {
+            global.AndroidBridge.shareBackup(json);
+            return;
+          } catch (err) {}
+        }
+        if (navigator.share) {
+          navigator.share({ title: 'Döngü Yedek', text: json }).catch(() => {});
+        } else {
+          const area = document.getElementById('import-json-text');
+          if (area) { area.value = json; area.select(); }
+          toast('Yedek kodu alana yazıldı.');
+        }
+      } else if (action === 'copy-backup') {
+        const json = Dongu.Store.exportJSON();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(json)
+            .then(() => toast('Yedek panoya kopyalandı.'))
+            .catch(() => {
+              const area = document.getElementById('import-json-text');
+              if (area) { area.value = json; area.select(); }
+              toast('Kod alana yazıldı.');
+            });
+        } else {
+          const area = document.getElementById('import-json-text');
+          if (area) { area.value = json; area.select(); }
+          toast('Kod alana yazıldı.');
+        }
+      } else if (action === 'trigger-import-file') {
+        const input = document.getElementById('import-file-input');
+        if (input) input.click();
+      } else if (action === 'import-json-text') {
+        const area = document.getElementById('import-json-text');
+        if (!area || !area.value.trim()) {
+          toast('Önce JSON yedeğini yapıştırın.');
+          return;
+        }
+        const res = Dongu.Store.importJSON(area.value);
+        toast(res.ok ? res.count + ' abonelik içe aktarıldı.' : (res.error || 'Hata.'));
+      } else if (action === 'reset-data') {
+        if (global.confirm('Tüm kayıtlı abonelikler silinsin mi?')) {
+          Dongu.Store.resetAllData(false);
+          toast('Tüm veriler sıfırlandı.');
+        }
+      } else if (action === 'test-notification') {
+        if (Dongu.Notifications) {
+          Dongu.Notifications.sendTest();
+        }
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'sub-search-input') {
+        ui.subSearch = e.target.value;
+        renderMain('sub-search-input');
+      } else if (e.target.id === 'cat-search-input') {
+        ui.catSearch = e.target.value;
+        renderMain('cat-search-input');
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      if (e.target.id === 'sub-sort-select') {
+        ui.subSort = e.target.value;
+        renderMain();
+      } else if (e.target.matches('[data-action="toggle-paused-cal"]')) {
+        Dongu.Store.updateSettings({ showPausedInCalendar: Boolean(e.target.checked) });
+      } else if (e.target.id === 'setting-notif-enabled') {
+        if (Dongu.Notifications) {
+          Dongu.Notifications.setEnabled(Boolean(e.target.checked));
+        }
+      } else if (e.target.id === 'setting-notif-days') {
+        const d = Number(e.target.value);
+        Dongu.Store.updateSettings({ notifications: { daysBefore: d === 1 || d === 3 ? d : 0 } });
+        toast('Bildirim zamanı güncellendi.');
+      } else if (e.target.id === 'setting-notif-time') {
+        const parts = String(e.target.value || '09:00').split(':');
+        const h = Number(parts[0]);
+        const m = Number(parts[1]);
+        Dongu.Store.updateSettings({
+          notifications: {
+            hour: Number.isFinite(h) && h >= 0 && h <= 23 ? h : 9,
+            minute: Number.isFinite(m) && m >= 0 && m <= 59 ? m : 0
+          }
+        });
+        toast('Bildirim zamanı güncellendi.');
+      } else if (e.target.id === 'import-file-input') {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          const res = Dongu.Store.importJSON(String(reader.result || ''));
+          toast(res.ok ? res.count + ' abonelik yüklendi.' : (res.error || 'Dosya okunamadı.'));
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
+      }
+    });
+
+    document.addEventListener('submit', (e) => {
+      if (e.target.id !== 'settings-form') return;
+      e.preventDefault();
+      const budgetVal = Number(document.getElementById('setting-budget').value);
+      const usdVal = Number(document.getElementById('setting-usd').value);
+      const eurVal = Number(document.getElementById('setting-eur').value);
+
+      Dongu.Store.updateSettings({
+        monthlyBudget: Number.isFinite(budgetVal) && budgetVal >= 0 ? budgetVal : 0,
+        rates: {
+          TRY: 1,
+          USD: Number.isFinite(usdVal) && usdVal > 0 ? usdVal : 51.47,
+          EUR: Number.isFinite(eurVal) && eurVal > 0 ? eurVal : 55.15
+        }
+      });
+      toast('Ayarlar kaydedildi.');
+    });
+  }
+
+  function init() {
+    applyTheme(getTheme());
+    bindEvents();
+    bindLiquidNavScrub();
+    bindCatalogStickyHeader();
+    Dongu.Store.subscribe(() => {
+      if (Dongu.Notifications) Dongu.Notifications.sync();
+      if (Dongu.Modal.isOpen()) {
+        pendingRenderAfterModal = true;
+        if (ui.view === 'calendar') refreshCalendarInPlace();
+      } else if (ui.view === 'calendar') {
+        refreshCalendarInPlace();
+      } else {
+        renderMain();
+      }
+    });
+    renderMain();
+    if (Dongu.Notifications) Dongu.Notifications.init();
+    requestAnimationFrame(() => syncMobileNavPill(false));
+  }
+
+  Dongu.App = {
+    init: init,
+    navigate: navigate,
+    refresh: renderMain,
+    refreshCalendarInPlace: refreshCalendarInPlace,
+    syncCalendarToDate: syncCalendarToDate,
+    onModalClosed: onModalClosed,
+    toast: toast,
+    setTheme: applyTheme,
+    handleAndroidBack: handleAndroidBack
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(window);

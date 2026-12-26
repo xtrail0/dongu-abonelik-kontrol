@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Döngü Mobil — Telefon Simülasyonu</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #111113;
+      --panel: #19191C;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F3F2EE;
+      --ink-sec: #A19E97;
+      --ink-muted: #6E6B65;
+      --accent: #2DD4BF;
+      --accent-soft: rgba(45, 212, 191, 0.12);
+      --phone-bezel: #09090B;
+      --phone-rim: #2D2D33;
+      --sys-bg: #F6F5F2;
+      --sys-ink: #161513;
+      --sys-pill: rgba(22, 21, 20, 0.34);
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .studio {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .toolbar-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .toolbar-sub {
+      font-size: 11.5px;
+      color: var(--ink-sec);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      background: #121214;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      gap: 2px;
+    }
+
+    .btn, .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-sec);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn:hover, .seg-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+    .seg-btn.active { background: #27272B; color: var(--ink); }
+
+    .btn-bordered {
+      height: 34px;
+      border: 1px solid var(--border);
+      background: #222226;
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 0 12px;
+    }
+    .btn-bordered:hover { border-color: var(--border-strong); background: #2B2B30; }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+      position: relative;
+      gap: 12px;
+    }
+
+    .phone-scale-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      transition: transform 160ms ease;
+    }
+
+    /* Realistic Android Hardware Frame */
+    .phone {
+      position: relative;
+      padding: 11px;
+      border-radius: 44px;
+      background: var(--phone-bezel);
+      box-shadow:
+        0 0 0 1px var(--phone-rim),
+        0 28px 64px rgba(0, 0, 0, 0.58);
+    }
+
+    /* Side hardware buttons */
+    .phone::before,
+    .phone::after {
+      content: '';
+      position: absolute;
+      right: -3px;
+      width: 3px;
+      background: #2F2F36;
+      border-radius: 0 2px 2px 0;
+    }
+    .phone::before { top: 158px; height: 82px; } /* Volume */
+    .phone::after { top: 266px; height: 52px; }  /* Power */
+
+    .screen {
+      position: relative;
+      width: 412px;
+      height: 915px;
+      border-radius: 34px;
+      overflow: hidden;
+      background: var(--sys-bg);
+      display: flex;
+      flex-direction: column;
+      transition: background-color 200ms ease;
+    }
+
+    .screen.is-dark {
+      --sys-bg: #0E0E0F;
+      --sys-ink: #F3F2EE;
+      --sys-pill: rgba(243, 242, 238, 0.32);
+    }
+
+    /* Android Status Bar */
+    .status-bar {
+      position: relative;
+      height: 34px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--sys-bg);
+      color: var(--sys-ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      user-select: none;
+      transition: background-color 200ms ease, color 200ms ease;
+    }
+
+    .punch-hole {
+      position: absolute;
+      left: 50%;
+      top: 9px;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #050506;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-icons svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .app-frame {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: var(--sys-bg);
+      display: block;
+    }
+
+    /* Android Gesture Bar */
+    .gesture-bar {
+      height: 20px;
+      background: var(--sys-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 200ms ease;
+    }
+
+    .gesture-pill {
+      width: 118px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--sys-pill);
+    }
+
+    /* Simulated Native Android Toast */
+    .sim-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 42px;
+      transform: translateX(-50%);
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(24, 24, 27, 0.94);
+      color: #F3F2EE;
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      max-width: 88%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms ease;
+      z-index: 20;
+    }
+
+    .sim-toast.show { opacity: 1; }
+
+    .foot-note {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    .foot-note strong {
+      color: var(--ink-sec);
+      font-weight: 600;
+    }
+
+    /* Share Sheet Preview Modal */
+    .share-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .share-backdrop.open { display: flex; }
+    .share-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .share-card textarea {
+      width: 100%;
+      height: 160px;
+      background: #111113;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--ink);
+      font-family: monospace;
+      font-size: 11.5px;
+      padding: 10px;
+      resize: none;
+    }
+    .share-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio">
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <img src="./app/src/main/assets/www/icons/icon.svg" alt="Döngü" class="brand-dot" width="28" height="28">
+        <div>
+          <div class="toolbar-title">Döngü Mobil — Telefon Simülasyonu</div>
+          <div class="toolbar-sub">Dongu-Mobil.apk içindeki gerçek arayüz ve AndroidBridge simülasyonu</div>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="seg" role="group" aria-label="Ekran boyutu">
+          <button type="button" class="seg-btn" data-size="375x812">375×812</button>
+          <button type="button" class="seg-btn active" data-size="412x915">412×915</button>
+          <button type="button" class="seg-btn" data-size="430x932">430×932</button>
+        </div>
+
+        <div class="seg" role="group" aria-label="Yakınlaştırma">
+          <button type="button" class="seg-btn active" data-zoom="fit">Sığdır</button>
+          <button type="button" class="seg-btn" data-zoom="1">%100</button>
+        </div>
+
+        <button type="button" class="btn btn-bordered" id="btn-back" title="Android Geri Tuşu">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>Geri</span>
+        </button>
+
+        <button type="button" class="btn btn-bordered" id="btn-reload" title="Yenile">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+          <span>Yenile</span>
+        </button>
+
+        <span class="status-chip" id="bridge-badge">
+          <span class="status-dot"></span>
+          <span id="bridge-status-text">Gündüz · Bridge Aktif</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <div class="phone-scale-box" id="scale-box">
+        <div class="phone">
+          <div class="screen" id="phone-screen">
+            <div class="status-bar" aria-hidden="true">
+              <span id="clock">00:00</span>
+              <span class="punch-hole"></span>
+              <span class="status-icons">
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="3" height="6" rx="1"/><rect x="8" y="10" width="3" height="10" rx="1"/><rect x="13" y="6" width="3" height="14" rx="1"/><rect x="18" y="3" width="3" height="17" rx="1"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2.5 9.5a15 15 0 0 1 19 0"/><path d="M6 13.5a10 10 0 0 1 12 0"/><path d="M9.5 17.2a5 5 0 0 1 5 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4.5" y="9.5" width="11" height="5" rx="0.8" fill="currentColor" stroke="none"/><path d="M21 10.5v3" stroke-linecap="round"/></svg>
+              </span>
+            </div>
+
+            <iframe id="app-frame" class="app-frame" title="Döngü Mobil Önizleme"></iframe>
+
+            <div class="gesture-bar" aria-hidden="true">
+              <div class="gesture-pill"></div>
+            </div>
+
+            <div class="sim-toast" id="sim-toast"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="foot-note">
+        Telefona kurmak için: <strong>mobile/Dongu-Mobil.apk</strong> · Takvim sekmesinde sağ/sol alt uçtan sürükleyerek yaprak çevirmeyi test edebilirsiniz.
+      </p>
+    </main>
+  </div>
+
+  <!-- Simulated Android Share Sheet -->
+  <div class="share-backdrop" id="share-modal">
+    <div class="share-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      <div class="toolbar-title" id="share-title">Android Paylaşım Önizlemesi (Yedek JSON)</div>
+      <textarea id="share-text" readonly></textarea>
+      <div class="share-actions">
+        <button type="button" class="btn btn-bordered" id="share-copy">Kopyala</button>
+        <button type="button" class="btn btn-bordered" id="share-close">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var SIM_STATE_KEY = 'dongu_sim_native_state';
+      var SIM_THEME_KEY = 'dongu_sim_native_theme';
+      var currentZoomMode = 'fit';
+      var toastTimer = null;
+      var isDarkNow = false;
+
+      var phoneScreen = document.getElementById('phone-screen');
+      var frame = document.getElementById('app-frame');
+      var scaleBox = document.getElementById('scale-box');
+      var stage = document.getElementById('stage');
+      var statusText = document.getElementById('bridge-status-text');
+      var simToast = document.getElementById('sim-toast');
+
+      function updateClock() {
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, '0');
+        var mm = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('clock').textContent = hh + ':' + mm;
+      }
+      updateClock();
+      setInterval(updateClock, 20000);
+
+      function showSimToast(msg) {
+        simToast.textContent = String(msg || '');
+        simToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          simToast.classList.remove('show');
+        }, 2300);
+      }
+
+      function applySystemTheme(isDark) {
+        isDarkNow = Boolean(isDark);
+        phoneScreen.classList.toggle('is-dark', isDarkNow);
+        statusText.textContent = (isDarkNow ? 'Karanlık' : 'Gündüz') + ' · Bridge Aktif';
+      }
+
+      // Simulated native window.AndroidBridge exposed to iframe before any script runs
+      window.__DONGU_SIM_BRIDGE__ = {
+        loadState: function () {
+          try { return localStorage.getItem(SIM_STATE_KEY) || ''; } catch (e) { return ''; }
+        },
+        saveState: function (json) {
+          try { localStorage.setItem(SIM_STATE_KEY, String(json || '')); } catch (e) {}
+        },
+        loadTheme: function () {
+          try { return localStorage.getItem(SIM_THEME_KEY) || ''; } catch (e) { return ''; }
+        },
+        saveTheme: function (theme) {
+          try { localStorage.setItem(SIM_THEME_KEY, String(theme || '')); } catch (e) {}
+        },
+        setSystemTheme: function (isDark) {
+          applySystemTheme(isDark);
+        },
+        shareBackup: function (json) {
+          document.getElementById('share-text').value = String(json || '');
+          document.getElementById('share-modal').classList.add('open');
+        },
+        showToast: function (msg) {
+          showSimToast(msg);
+        }
+      };
+
+      function updateScale() {
+        var phone = scaleBox.firstElementChild;
+        if (!phone) return;
+        if (currentZoomMode === '1') {
+          scaleBox.style.transform = 'scale(1)';
+          stage.style.overflow = 'auto';
+          return;
+        }
+        stage.style.overflow = 'hidden';
+        var availW = Math.max(240, stage.clientWidth - 40);
+        var availH = Math.max(300, stage.clientHeight - 76);
+        var pw = phone.offsetWidth || 434;
+        var ph = phone.offsetHeight || 991;
+        var s = Math.min(1, availW / pw, availH / ph);
+        scaleBox.style.transform = 'scale(' + s.toFixed(4) + ')';
+      }
+
+      function loadMobileApp() {
+        var baseUrl = new URL('./app/src/main/assets/www/', window.location.href).href;
+        fetch('./app/src/main/assets/www/index.html', { cache: 'no-store' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+          })
+          .then(function (html) {
+            var inject =
+              '<base href="' + baseUrl + '">' +
+              '<script>window.AndroidBridge = window.parent.__DONGU_SIM_BRIDGE__;<\/script>';
+            var patched = html.replace(/<head[^>]*>/i, function (m) {
+              return m + inject;
+            });
+            frame.srcdoc = patched;
+          })
+          .catch(function () {
+            // Fallback for direct file:// opening without simulasyon.bat
+            frame.src = './app/src/main/assets/www/index.html';
+            statusText.textContent = 'Doğrudan Önizleme (simulasyon.bat önerilir)';
+          });
+      }
+
+      document.querySelectorAll('[data-size]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('[data-size]').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          var parts = btn.getAttribute('data-size').split('x');
+          phoneScreen.style.width = parts[0] + 'px';
+          phoneScreen.style.height = parts[1] + 'px';
+          requestAnimationFrame(updateScale);
+        });
+      });
+
+      document.querySelectorAll('[data-zoom]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('[data-zoom]').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          currentZoomMode = btn.getAttribute('data-zoom');
+          requestAnimationFrame(updateScale);
+        });
+      });
+
+      document.getElementById('btn-back').addEventListener('click', function () {
+        try {
+          var app = frame.contentWindow && frame.contentWindow.Dongu && frame.contentWindow.Dongu.App;
+          if (app && typeof app.handleAndroidBack === 'function') {
+            var handled = app.handleAndroidBack();
+            if (!handled) showSimToast('Ana ekrandasınız (Android çıkış tetiklenirdi)');
+          }
+        } catch (e) {
+          showSimToast('simulasyon.bat ile açın');
+        }
+      });
+
+      document.getElementById('btn-reload').addEventListener('click', loadMobileApp);
+
+      document.getElementById('share-close').addEventListener('click', function () {
+        document.getElementById('share-modal').classList.remove('open');
+      });
+      document.getElementById('share-copy').addEventListener('click', function () {
+        var area = document.getElementById('share-text');
+        area.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(area.value).then(function () {
+            showSimToast('Yedek panoya kopyalandı.');
+          });
+        }
+      });
+
+      window.addEventListener('resize', updateScale);
+
+      // Sync initial status bar color with saved simulated theme
+      try {
+        var savedTheme = localStorage.getItem(SIM_THEME_KEY);
+        if (savedTheme === 'dark') applySystemTheme(true);
+      } catch (e) {}
+
+      updateScale();
+      loadMobileApp();
+    })();
+  </script>
+</body>
+</html>

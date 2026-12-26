@@ -1,0 +1,22 @@
+# Build artifacts & binaries (distributed via GitHub Releases)
+pc/desktop/target/
+pc/Dongu-PC.exe
+pc/WebView2Loader.dll
+
+mobile/.gradle/
+mobile/build/
+mobile/app/build/
+mobile/Dongu-Mobil.apk
+
+# Signing & local environment secrets
+mobile/local.properties
+mobile/keystore.properties
+mobile/*.jks
+mobile/*.keystore
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

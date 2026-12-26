@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F5F2" id="meta-theme-color">
+  <title>Döngü</title>
+
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+
+  <script>
+    (function () {
+      try {
+        var saved = null;
+        if (window.AndroidBridge && typeof window.AndroidBridge.loadTheme === 'function') {
+          saved = window.AndroidBridge.loadTheme();
+        }
+        if (!saved) saved = localStorage.getItem('dongu_theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E0E0F' : '#F6F5F2');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Dedicated Mobile Top Bar -->
+    <header class="mobile-header">
+      <div class="mobile-header-brand">
+        <img src="./icons/icon.svg" alt="Döngü" class="brand-mark" width="28" height="28">
+        <div>
+          <span class="mobile-header-title" id="mobile-page-title">Özet</span>
+        </div>
+      </div>
+      <div class="mobile-header-actions">
+        <button type="button" class="btn-icon btn-icon-bordered" data-action="toggle-theme" aria-label="Temayı değiştir" id="mobile-theme-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>
+          </svg>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="open-add-modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Ekle</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dynamic View Root -->
+    <main class="app-main" id="app-main" tabindex="-1"></main>
+
+    <!-- Dedicated Mobile Bottom Tab Bar -->
+    <nav class="mobile-nav" aria-label="Ana menü" id="mobile-nav">
+      <span class="mobile-nav-pill" id="mobile-nav-pill" aria-hidden="true"><span class="mobile-nav-pill-inner"></span></span>
+      <button type="button" class="mobile-nav-item active" data-action="navigate" data-view="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+        <span>Özet</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-action="navigate" data-view="calendar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="17" rx="2"/>
+          <line x1="8" y1="2.5" x2="8" y2="6"/>
+          <line x1="16" y1="2.5" x2="16" y2="6"/>
+          <line x1="3" y1="9.5" x2="21" y2="9.5"/>
+        </svg>
+        <span>Takvim</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-action="navigate" data-view="subscriptions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="5" width="19" height="14" rx="2"/>
+          <line x1="2.5" y1="10" x2="21.5" y2="10"/>
+          <line x1="6.5" y1="15" x2="10.5" y2="15"/>
+        </svg>
+        <span>Liste</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-action="navigate" data-view="catalog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
+          <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+        </svg>
+        <span>Katalog</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-action="navigate" data-view="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="20" x2="20" y2="20"/>
+          <rect x="5.5" y="12" width="3" height="8" rx="1"/>
+          <rect x="10.5" y="7" width="3" height="13" rx="1"/>
+          <rect x="15.5" y="10" width="3" height="10" rx="1"/>
+        </svg>
+        <span>Analiz</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom Sheet Modal Root -->
+  <div id="modal-root" aria-hidden="true"></div>
+
+  <!-- Toast Root -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="./js/brands.js"></script>
+  <script defer src="./js/catalog.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/notifications.js"></script>
+  <script defer src="./js/modal.js"></script>
+  <script defer src="./js/calendar-peel.js"></script>
+  <script defer src="./js/views.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

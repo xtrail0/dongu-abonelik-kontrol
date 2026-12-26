@@ -1,0 +1,28 @@
+{
+  "name": "Döngü PC — Abonelik Kontrol",
+  "short_name": "Döngü PC",
+  "description": "PC masaüstü için modern abonelik takip ve yaprak çevirmeli yenileme takvimi.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6F5F2",
+  "theme_color": "#161513",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

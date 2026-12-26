@@ -1,0 +1,165 @@
+/* Döngü — Editorial Fintech Design Tokens */
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-pill: 999px;
+
+  /* Layout metrics */
+  --sidebar-w: 248px;
+  --mobile-header-h: 58px;
+  --mobile-nav-h: 64px;
+  --content-max: 1180px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
+}
+
+/* Light Mode — Warm Alabaster & Charcoal Ink */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #F6F5F2;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F0EEE8;
+  --bg-hover: #EAE7E0;
+  --bg-sidebar: #F2F0EC;
+  --bg-frosted: rgba(246, 245, 242, 0.88);
+
+  --border: #E6E3DC;
+  --border-strong: #D5D0C7;
+  --border-subtle: #EEECE6;
+
+  --ink: #161513;
+  --ink-secondary: #5E5B54;
+  --ink-muted: #8E8A80;
+
+  --cta-bg: #161513;
+  --cta-ink: #FFFFFF;
+  --cta-hover: #2C2A26;
+
+  --accent: #0F766E;
+  --accent-soft: #E6F4F1;
+  --accent-ink: #0F5C56;
+
+  --warn: #B45309;
+  --warn-soft: #FEF3E2;
+  --warn-ink: #92400E;
+
+  --danger: #B91C1C;
+  --danger-soft: #FEECEC;
+  --danger-ink: #991B1B;
+
+  --chart-bar: #D6D2C9;
+  --chart-bar-hover: #161513;
+  --chart-bar-active: #0F766E;
+
+  --shadow-xs: 0 1px 2px rgba(22, 21, 19, 0.04);
+  --shadow-sm: 0 1px 3px rgba(22, 21, 19, 0.05), 0 1px 2px rgba(22, 21, 19, 0.03);
+  --shadow-lg: 0 18px 44px rgba(22, 21, 19, 0.12), 0 2px 6px rgba(22, 21, 19, 0.06);
+  --backdrop: rgba(22, 21, 19, 0.36);
+
+  --today-bg: #161513;
+  --today-ink: #FFFFFF;
+  --selected-ring: #0F766E;
+  --selected-bg: #F3FAF9;
+  --paper-back: #EAE6DC;
+  --paper-back-hi: #FAF8F3;
+  --paper-back-mid: #ECE8DF;
+  --paper-back-shade: #D1CBBF;
+  --paper-crease: #C5BEB0;
+  --paper-shadow-opacity: 0.28;
+
+  /* Liquid Glass Dock Tokens */
+  --glass-bg: rgba(255, 255, 255, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-rim: rgba(255, 255, 255, 0.92);
+  --glass-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(22, 21, 19, 0.06), 0 14px 36px rgba(22, 21, 19, 0.13), 0 3px 10px rgba(22, 21, 19, 0.06);
+  --glass-pill-bg: rgba(255, 255, 255, 0.86);
+  --glass-pill-border: rgba(255, 255, 255, 0.96);
+  --glass-pill-shadow: inset 0 1.5px 0 #FFFFFF, inset 0 -1px 0 rgba(22, 21, 19, 0.06), 0 4px 14px rgba(22, 21, 19, 0.10);
+}
+
+/* Dark Mode — Neutral Matte Obsidian (zero blue/purple cast) */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0E0E0F;
+  --bg-elevated: #161618;
+  --bg-subtle: #1F1F22;
+  --bg-hover: #27272B;
+  --bg-sidebar: #111113;
+  --bg-frosted: rgba(14, 14, 15, 0.88);
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-subtle: rgba(255, 255, 255, 0.045);
+
+  --ink: #F3F2EE;
+  --ink-secondary: #A19E97;
+  --ink-muted: #6E6B65;
+
+  --cta-bg: #F3F2EE;
+  --cta-ink: #111112;
+  --cta-hover: #DFDDD6;
+
+  --accent: #2DD4BF;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-ink: #5EEAD4;
+
+  --warn: #F59E0B;
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-ink: #FBBF24;
+
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-ink: #FCA5A5;
+
+  --chart-bar: #2B2B2F;
+  --chart-bar-hover: #F3F2EE;
+  --chart-bar-active: #2DD4BF;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.62);
+  --backdrop: rgba(0, 0, 0, 0.66);
+
+  --today-bg: #F3F2EE;
+  --today-ink: #111112;
+  --selected-ring: #2DD4BF;
+  --selected-bg: rgba(45, 212, 191, 0.07);
+  --paper-back: #242428;
+  --paper-back-hi: #34343B;
+  --paper-back-mid: #24242A;
+  --paper-back-shade: #16161A;
+  --paper-crease: #3F3F47;
+  --paper-shadow-opacity: 0.56;
+
+  /* Liquid Glass Dock Tokens */
+  --glass-bg: rgba(26, 26, 30, 0.54);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-rim: rgba(255, 255, 255, 0.28);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 16px 40px rgba(0, 0, 0, 0.54), 0 3px 10px rgba(0, 0, 0, 0.32);
+  --glass-pill-bg: rgba(255, 255, 255, 0.14);
+  --glass-pill-border: rgba(255, 255, 255, 0.22);
+  --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.32);
+}
