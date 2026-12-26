@@ -464,7 +464,24 @@
     return { year: y, month: m };
   }
 
+  const RATES_CHECK_KEY = 'dongu_rates_last_check_v1';
+  const RATES_AUTO_INTERVAL_MS = 24 * 60 * 60 * 1000;
   let ratesFetching = false;
+
+  function getLastRatesCheckTs() {
+    let saved = 0;
+    try {
+      saved = Number(global.localStorage.getItem(RATES_CHECK_KEY)) || 0;
+    } catch (e) {}
+    const fromSettings = Number(Dongu.Store.getSettings().ratesUpdatedAt) || 0;
+    return Math.max(saved, fromSettings);
+  }
+
+  function saveLastRatesCheckTs(ts) {
+    try {
+      global.localStorage.setItem(RATES_CHECK_KEY, String(ts));
+    } catch (e) {}
+  }
 
   async function fetchRatesFrom(url) {
     let ctrl = null;
@@ -492,10 +509,11 @@
     }
   }
 
-  async function refreshExchangeRates() {
+  async function refreshExchangeRates(opts) {
+    const silent = Boolean(opts && opts.silent);
     if (ratesFetching) return;
     ratesFetching = true;
-    const btn = document.getElementById('btn-refresh-rates');
+    const btn = !silent ? document.getElementById('btn-refresh-rates') : null;
     const prevHtml = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
@@ -516,23 +534,36 @@
         btn.classList.remove('btn-spin');
         btn.innerHTML = prevHtml;
       }
-      toast('Kurlar alınamadı. İnternet bağlantınızı kontrol edin.');
+      if (!silent) toast('Kurlar alınamadı. İnternet bağlantınızı kontrol edin.');
       return;
     }
 
-    const cur = Dongu.Store.getSettings().rates;
+    const now = Date.now();
+    saveLastRatesCheckTs(now);
+    const settings = Dongu.Store.getSettings();
+    const cur = settings.rates;
     const changed = Math.abs(cur.USD - next.USD) >= 0.01 || Math.abs(cur.EUR - next.EUR) >= 0.01;
-    Dongu.Store.updateSettings({
-      rates: { TRY: 1, USD: next.USD, EUR: next.EUR },
-      ratesUpdatedAt: Date.now()
-    });
-    const usdTxt = next.USD.toFixed(2).replace('.', ',');
-    const eurTxt = next.EUR.toFixed(2).replace('.', ',');
-    toast(
-      changed
-        ? 'Kurlar güncellendi: 1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt
-        : 'Kurlar zaten güncel (1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt + ').'
-    );
+    if (!silent || changed || !(settings.ratesUpdatedAt > 0)) {
+      Dongu.Store.updateSettings({
+        rates: { TRY: 1, USD: next.USD, EUR: next.EUR },
+        ratesUpdatedAt: now
+      });
+    }
+    if (!silent) {
+      const usdTxt = next.USD.toFixed(2).replace('.', ',');
+      const eurTxt = next.EUR.toFixed(2).replace('.', ',');
+      toast(
+        changed
+          ? 'Kurlar güncellendi: 1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt
+          : 'Kurlar zaten güncel (1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt + ').'
+      );
+    }
+  }
+
+  function maybeAutoRefreshRates() {
+    if (global.navigator && global.navigator.onLine === false) return;
+    if (Date.now() - getLastRatesCheckTs() < RATES_AUTO_INTERVAL_MS) return;
+    refreshExchangeRates({ silent: true });
   }
 
   function syncUpdateButtons(st) {
@@ -734,7 +765,7 @@
       } else if (action === 'check-update') {
         if (Dongu.Updater) Dongu.Updater.checkForUpdates({ manual: true });
       } else if (action === 'refresh-rates') {
-        refreshExchangeRates();
+        refreshExchangeRates({ silent: false });
       } else if (action === 'reset-data') {
         if (global.confirm('Tüm kayıtlı abonelikler silinsin mi?')) {
           Dongu.Store.resetAllData(false);
@@ -921,6 +952,8 @@
     renderMain();
     renderAuthGate();
     if (Dongu.Notifications) Dongu.Notifications.init();
+    setTimeout(maybeAutoRefreshRates, 2200);
+    setInterval(maybeAutoRefreshRates, 60 * 60 * 1000);
     requestAnimationFrame(() => syncMobileNavPill(false));
   }
 

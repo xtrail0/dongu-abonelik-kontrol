@@ -25,7 +25,7 @@ Popüler dijital aboneliklerini tek yerden takip etmeni sağlayan, **%100 çevri
 - **İlk Açılış Girişi & Misafir Modu:** Uygulama ilk açıldığında **Giriş Yap / Kayıt Ol** ekranı sunar; isteyen **Misafir Olarak Devam Et** diyerek hesapsız kullanabilir ve dilediği zaman **Analiz** sekmesinden giriş yapabilir. Kayıt olduktan hemen sonra bulut senkronizasyonu otomatik başlar.
 - **Otomatik Bulut Senkronizasyonu (PC ↔ Mobil):** **Supabase** üzerinden kullanıcı başına izole (RLS) olarak iki yönlü ve çakışma korumalı eşitlenir. Değişiklik yapıldığında ve uygulama ilk açıldığında otomatik senkronize edilir; arka planda gereksiz yoklama yapmaz. Bildirim saati her cihazda ayrı tutulur.
 - **Uygulama İçi Güncelleme Kontrolü:** Yeni bir GitHub sürümü yayınlandığında hem PC hem Android uygulamasında **Güncelle** butonu ve değişiklik listesi (*Neler Güncellendi?*) otomatik görünür.
-- **Canlı Döviz Kuru Güncelleme:** Analiz & Ayarlar bölümündeki **Kurları Güncelle** butonu ile USD/EUR → TRY kurları tek tıkla güncellenir.
+- **Canlı Döviz Kuru Güncelleme:** USD/EUR → TRY kurları günde 1 kez arka planda otomatik kontrol edilir; Analiz & Ayarlar bölümündeki **Kurları Güncelle** butonu ile istenildiğinde tek tıkla yenilenir.
 
 ## Klasör Yapısı
 

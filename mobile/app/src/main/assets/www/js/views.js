@@ -849,7 +849,7 @@
         ? 'Bildirim izni kapalı. Telefon ayarlarından izin verin.'
         : (notifPreview ? 'Sıradaki bildirim: ' + notifPreview : 'Önümüzdeki 60 gün içinde planlanmış aktif ödeme yok.'));
 
-    const upd = Dongu.Updater ? Dongu.Updater.getStatus() : { checking: false, checked: false, hasUpdate: false, currentVersion: '1.1.0', latestVersion: '', notes: [], error: '' };
+    const upd = Dongu.Updater ? Dongu.Updater.getStatus() : { checking: false, checked: false, hasUpdate: false, currentVersion: '1.1.1', latestVersion: '', notes: [], error: '' };
     const updBadge = upd.checking
       ? '<span class="badge badge-warn">Kontrol ediliyor</span>'
       : (upd.hasUpdate
@@ -864,8 +864,8 @@
         '</div>'
       : '';
     const ratesTimeText = settings.ratesUpdatedAt > 0
-      ? 'Son otomatik güncelleme: ' + new Date(settings.ratesUpdatedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-      : 'Güncel USD/EUR kurları için "Kurları Güncelle" butonuna dokunun.';
+      ? 'Son güncelleme: ' + new Date(settings.ratesUpdatedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · Günde 1 kez otomatik kontrol edilir.'
+      : 'Kurlar günde 1 kez otomatik kontrol edilir; isterseniz "Kurları Güncelle" ile hemen yenileyebilirsiniz.';
 
     return (
       '<section class="stack-lg view-enter">' +

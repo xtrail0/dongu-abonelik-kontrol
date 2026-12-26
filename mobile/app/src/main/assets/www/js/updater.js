@@ -3,7 +3,7 @@
 
   const Dongu = (global.Dongu = global.Dongu || {});
 
-  const FALLBACK_VERSION = '1.1.0';
+  const FALLBACK_VERSION = '1.1.1';
   const PLATFORM = 'mobile';
   const ASSET_NAME = 'Dongu-Mobil.apk';
   const LATEST_API = 'https://api.github.com/repos/xtrail0/dongu-abonelik-kontrol/releases/latest';

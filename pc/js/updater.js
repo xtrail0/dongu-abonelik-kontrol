@@ -3,7 +3,7 @@
 
   const Dongu = (global.Dongu = global.Dongu || {});
 
-  const FALLBACK_VERSION = '1.1.0';
+  const FALLBACK_VERSION = '1.1.1';
   const PLATFORM = 'pc';
   const ASSET_NAME = 'Dongu-PC.exe';
   const LATEST_API = 'https://api.github.com/repos/xtrail0/dongu-abonelik-kontrol/releases/latest';
