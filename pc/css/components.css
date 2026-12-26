@@ -2185,3 +2185,153 @@
   text-align: center;
   line-height: 1.45;
 }
+
+/* In-App Update Button & Changelog Modal */
+.btn-update {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent);
+  color: #FFFFFF;
+  border: 1px solid var(--accent);
+  font-weight: 700;
+}
+
+.btn-update:hover {
+  filter: brightness(1.06);
+}
+
+.btn-update[hidden],
+.sidebar-update-btn[hidden] {
+  display: none !important;
+}
+
+.update-btn-dot,
+.sidebar-update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.sidebar-update-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: #FFFFFF;
+  border: 1px solid var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 140ms var(--ease), transform 100ms ease;
+}
+
+.sidebar-update-btn:hover {
+  filter: brightness(1.06);
+}
+
+.sidebar-update-btn:active {
+  transform: scale(0.98);
+}
+
+.sidebar-update-label {
+  flex: 1;
+  text-align: left;
+}
+
+.sidebar-update-ver {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-modal-sheet {
+  max-width: 460px;
+}
+
+.update-meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.update-ver-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-ver-pill.is-new {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.update-notes-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+}
+
+.update-notes-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+
+.update-notes-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.update-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-card-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-spin svg {
+  animation: donguSpin 900ms linear infinite;
+}
+
+@keyframes donguSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

@@ -85,6 +85,11 @@ const ASSETS: &[EmbeddedAsset] = &[
         bytes: include_bytes!("../../js/sync.js"),
     },
     EmbeddedAsset {
+        path: "js/updater.js",
+        mime: "application/javascript; charset=utf-8",
+        bytes: include_bytes!("../../js/updater.js"),
+    },
+    EmbeddedAsset {
         path: "js/modal.js",
         mime: "application/javascript; charset=utf-8",
         bytes: include_bytes!("../../js/modal.js"),
@@ -264,7 +269,11 @@ fn main() -> wry::Result<()> {
             }
         })
         .with_url("dongu://localhost/")
-        .with_initialization_script("window.__DONGU_DESKTOP__ = true;")
+        .with_initialization_script(concat!(
+            "window.__DONGU_DESKTOP__ = true; window.__DONGU_VERSION__ = '",
+            env!("CARGO_PKG_VERSION"),
+            "';"
+        ))
         .with_ipc_handler(|req| {
             let msg = req.body();
             if let Some(rest) = msg.strip_prefix("NOTIFY\t") {
@@ -272,6 +281,16 @@ fn main() -> wry::Result<()> {
                 let title = parts.next().unwrap_or("Döngü").to_string();
                 let body = parts.next().unwrap_or("").to_string();
                 show_windows_toast(title, body);
+            } else if let Some(raw_url) = msg.strip_prefix("OPEN_URL\t") {
+                let url = raw_url.trim();
+                if url.starts_with("https://github.com/xtrail0/dongu-abonelik-kontrol/") {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x08000000;
+                    let _ = std::process::Command::new("rundll32.exe")
+                        .args(["url.dll,FileProtocolHandler", url])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .spawn();
+                }
             }
         })
         .with_devtools(cfg!(debug_assertions))

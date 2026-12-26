@@ -464,7 +464,93 @@
     return { year: y, month: m };
   }
 
+  let ratesFetching = false;
+
+  async function fetchRatesFrom(url) {
+    let ctrl = null;
+    let timer = null;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        timer = setTimeout(() => ctrl.abort(), 8000);
+      }
+      const res = await global.fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !data.rates) return null;
+      const rUsd = Number(data.rates.USD);
+      const rEur = Number(data.rates.EUR);
+      if (!(rUsd > 0 && rEur > 0)) return null;
+      const usd = Math.round((1 / rUsd) * 100) / 100;
+      const eur = Math.round((1 / rEur) * 100) / 100;
+      if (!(usd > 1 && usd < 5000 && eur > 1 && eur < 5000)) return null;
+      return { USD: usd, EUR: eur };
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      return null;
+    }
+  }
+
+  async function refreshExchangeRates() {
+    if (ratesFetching) return;
+    ratesFetching = true;
+    const btn = document.getElementById('btn-refresh-rates');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('btn-spin');
+      const span = btn.querySelector('span');
+      if (span) span.textContent = 'Kontrol ediliyor...';
+    }
+
+    let next = await fetchRatesFrom('https://api.frankfurter.dev/v1/latest?base=TRY&symbols=USD,EUR');
+    if (!next) {
+      next = await fetchRatesFrom('https://open.er-api.com/v6/latest/TRY');
+    }
+
+    ratesFetching = false;
+    if (!next) {
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('btn-spin');
+        btn.innerHTML = prevHtml;
+      }
+      toast('Kurlar alınamadı. İnternet bağlantınızı kontrol edin.');
+      return;
+    }
+
+    const cur = Dongu.Store.getSettings().rates;
+    const changed = Math.abs(cur.USD - next.USD) >= 0.01 || Math.abs(cur.EUR - next.EUR) >= 0.01;
+    Dongu.Store.updateSettings({
+      rates: { TRY: 1, USD: next.USD, EUR: next.EUR },
+      ratesUpdatedAt: Date.now()
+    });
+    const usdTxt = next.USD.toFixed(2).replace('.', ',');
+    const eurTxt = next.EUR.toFixed(2).replace('.', ',');
+    toast(
+      changed
+        ? 'Kurlar güncellendi: 1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt
+        : 'Kurlar zaten güncel (1 USD = ₺' + usdTxt + ' · 1 EUR = ₺' + eurTxt + ').'
+    );
+  }
+
+  function syncUpdateButtons(st) {
+    const show = Boolean(st && st.hasUpdate);
+    const topBtn = document.getElementById('mobile-update-btn');
+    if (topBtn) {
+      topBtn.hidden = !show;
+      if (show && st.latestVersion) {
+        topBtn.setAttribute('aria-label', 'v' + st.latestVersion + ' güncellemesi hazır');
+      }
+    }
+  }
+
   function handleAndroidBack() {
+    if (Dongu.Updater && Dongu.Updater.isModalOpen()) {
+      Dongu.Updater.closeModal();
+      return true;
+    }
     if (Dongu.Modal && Dongu.Modal.isOpen()) {
       Dongu.Modal.close();
       return true;
@@ -643,47 +729,12 @@
       } else if (action === 'filter-cat-cat') {
         ui.catFilter = el.getAttribute('data-cat') || 'Tümü';
         renderMain();
-      } else if (action === 'share-backup') {
-        const json = Dongu.Store.exportJSON();
-        if (global.AndroidBridge && typeof global.AndroidBridge.shareBackup === 'function') {
-          try {
-            global.AndroidBridge.shareBackup(json);
-            return;
-          } catch (err) {}
-        }
-        if (navigator.share) {
-          navigator.share({ title: 'Döngü Yedek', text: json }).catch(() => {});
-        } else {
-          const area = document.getElementById('import-json-text');
-          if (area) { area.value = json; area.select(); }
-          toast('Yedek kodu alana yazıldı.');
-        }
-      } else if (action === 'copy-backup') {
-        const json = Dongu.Store.exportJSON();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(json)
-            .then(() => toast('Yedek panoya kopyalandı.'))
-            .catch(() => {
-              const area = document.getElementById('import-json-text');
-              if (area) { area.value = json; area.select(); }
-              toast('Kod alana yazıldı.');
-            });
-        } else {
-          const area = document.getElementById('import-json-text');
-          if (area) { area.value = json; area.select(); }
-          toast('Kod alana yazıldı.');
-        }
-      } else if (action === 'trigger-import-file') {
-        const input = document.getElementById('import-file-input');
-        if (input) input.click();
-      } else if (action === 'import-json-text') {
-        const area = document.getElementById('import-json-text');
-        if (!area || !area.value.trim()) {
-          toast('Önce JSON yedeğini yapıştırın.');
-          return;
-        }
-        const res = Dongu.Store.importJSON(area.value);
-        toast(res.ok ? res.count + ' abonelik içe aktarıldı.' : (res.error || 'Hata.'));
+      } else if (action === 'open-update-modal') {
+        if (Dongu.Updater) Dongu.Updater.openModal();
+      } else if (action === 'check-update') {
+        if (Dongu.Updater) Dongu.Updater.checkForUpdates({ manual: true });
+      } else if (action === 'refresh-rates') {
+        refreshExchangeRates();
       } else if (action === 'reset-data') {
         if (global.confirm('Tüm kayıtlı abonelikler silinsin mi?')) {
           Dongu.Store.resetAllData(false);
@@ -758,16 +809,6 @@
           }
         });
         toast('Bildirim zamanı güncellendi.');
-      } else if (e.target.id === 'import-file-input') {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function () {
-          const res = Dongu.Store.importJSON(String(reader.result || ''));
-          toast(res.ok ? res.count + ' abonelik yüklendi.' : (res.error || 'Dosya okunamadı.'));
-        };
-        reader.readAsText(file, 'utf-8');
-        e.target.value = '';
       }
     });
 
@@ -865,6 +906,18 @@
       });
     }
     if (Dongu.Sync) Dongu.Sync.init();
+    if (Dongu.Updater) {
+      Dongu.Updater.onChange((st) => {
+        syncUpdateButtons(st);
+        if (ui.view === 'analytics' && !Dongu.Modal.isOpen() && !isAuthGateOpen()) {
+          const activeId = document.activeElement ? document.activeElement.id : '';
+          if (activeId !== 'setting-budget' && activeId !== 'setting-usd' && activeId !== 'setting-eur') {
+            renderMain();
+          }
+        }
+      });
+      Dongu.Updater.init();
+    }
     renderMain();
     renderAuthGate();
     if (Dongu.Notifications) Dongu.Notifications.init();

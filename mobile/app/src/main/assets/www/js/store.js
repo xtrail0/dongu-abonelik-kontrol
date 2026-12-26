@@ -39,6 +39,7 @@
   const DEFAULT_SETTINGS = {
     monthlyBudget: 2500,
     rates: { TRY: 1, USD: 51.47, EUR: 55.15 },
+    ratesUpdatedAt: 0,
     showPausedInCalendar: true,
     demoBannerDismissed: false,
     notifications: {
@@ -297,6 +298,8 @@
     const minute = Math.floor(Number(notifRaw.minute));
     const daysBefore = Number(notifRaw.daysBefore);
 
+    const ratesUpdatedAt = Number(src.ratesUpdatedAt);
+
     return {
       monthlyBudget: Number.isFinite(budget) && budget >= 0 ? budget : DEFAULT_SETTINGS.monthlyBudget,
       rates: {
@@ -304,6 +307,7 @@
         USD: Number.isFinite(usd) && usd > 0 ? usd : DEFAULT_SETTINGS.rates.USD,
         EUR: Number.isFinite(eur) && eur > 0 ? eur : DEFAULT_SETTINGS.rates.EUR
       },
+      ratesUpdatedAt: Number.isFinite(ratesUpdatedAt) && ratesUpdatedAt > 0 ? Math.floor(ratesUpdatedAt) : 0,
       showPausedInCalendar: src.showPausedInCalendar !== false,
       demoBannerDismissed: Boolean(src.demoBannerDismissed),
       notifications: {
@@ -746,6 +750,7 @@
       patch && (
         Object.prototype.hasOwnProperty.call(patch, 'monthlyBudget') ||
         Object.prototype.hasOwnProperty.call(patch, 'rates') ||
+        Object.prototype.hasOwnProperty.call(patch, 'ratesUpdatedAt') ||
         Object.prototype.hasOwnProperty.call(patch, 'showPausedInCalendar') ||
         Object.prototype.hasOwnProperty.call(patch, 'demoBannerDismissed')
       )
@@ -768,6 +773,7 @@
       settings: {
         monthlyBudget: state.settings.monthlyBudget,
         rates: Object.assign({}, state.settings.rates),
+        ratesUpdatedAt: state.settings.ratesUpdatedAt || 0,
         showPausedInCalendar: state.settings.showPausedInCalendar,
         demoBannerDismissed: state.settings.demoBannerDismissed
       },
@@ -842,6 +848,7 @@
       nextSettings = sanitizeSettings(Object.assign({}, state.settings, {
         monthlyBudget: remote.settings.monthlyBudget,
         rates: remote.settings.rates || state.settings.rates,
+        ratesUpdatedAt: remote.settings.ratesUpdatedAt || state.settings.ratesUpdatedAt || 0,
         showPausedInCalendar: remote.settings.showPausedInCalendar,
         demoBannerDismissed: remote.settings.demoBannerDismissed,
         notifications: state.settings.notifications

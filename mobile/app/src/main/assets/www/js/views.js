@@ -849,6 +849,24 @@
         ? 'Bildirim izni kapalı. Telefon ayarlarından izin verin.'
         : (notifPreview ? 'Sıradaki bildirim: ' + notifPreview : 'Önümüzdeki 60 gün içinde planlanmış aktif ödeme yok.'));
 
+    const upd = Dongu.Updater ? Dongu.Updater.getStatus() : { checking: false, checked: false, hasUpdate: false, currentVersion: '1.1.0', latestVersion: '', notes: [], error: '' };
+    const updBadge = upd.checking
+      ? '<span class="badge badge-warn">Kontrol ediliyor</span>'
+      : (upd.hasUpdate
+        ? '<span class="badge badge-accent">Yeni: v' + esc(upd.latestVersion) + '</span>'
+        : (upd.error
+          ? '<span class="badge badge-danger">Bağlantı yok</span>'
+          : '<span class="badge badge-neutral">' + (upd.checked ? 'Güncel' : 'v' + esc(upd.currentVersion)) + '</span>'));
+    const updNotesHTML = upd.hasUpdate && upd.notes.length
+      ? '<div class="update-notes-box">' +
+        '<div class="update-notes-title">v' + esc(upd.latestVersion) + ' ile gelenler</div>' +
+        '<ul class="update-notes-list">' + upd.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' +
+        '</div>'
+      : '';
+    const ratesTimeText = settings.ratesUpdatedAt > 0
+      ? 'Son otomatik güncelleme: ' + new Date(settings.ratesUpdatedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : 'Güncel USD/EUR kurları için "Kurları Güncelle" butonuna dokunun.';
+
     return (
       '<section class="stack-lg view-enter">' +
       '<div class="kpi-strip">' +
@@ -918,7 +936,10 @@
       '</div>' +
       '</div>' +
       '<div class="card card-compact">' +
-      '<div class="card-head"><h2 class="card-title">Bütçe & Döviz Kurları</h2></div>' +
+      '<div class="card-head">' +
+      '<h2 class="card-title">Bütçe & Döviz Kurları</h2>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-action="refresh-rates" id="btn-refresh-rates">' + ICONS.refresh + '<span>Kurları Güncelle</span></button>' +
+      '</div>' +
       '<form id="settings-form" class="stack">' +
       '<div class="form-group">' +
       '<label class="form-label" for="setting-budget">Aylık Bütçe (₺)</label>' +
@@ -928,26 +949,28 @@
       '<div class="form-group"><label class="form-label" for="setting-usd">1 USD (₺)</label><input type="number" id="setting-usd" class="input tnum" min="0.01" step="0.01" value="' + esc(settings.rates.USD) + '"></div>' +
       '<div class="form-group"><label class="form-label" for="setting-eur">1 EUR (₺)</label><input type="number" id="setting-eur" class="input tnum" min="0.01" step="0.01" value="' + esc(settings.rates.EUR) + '"></div>' +
       '</div>' +
+      '<span class="field-hint">' + esc(ratesTimeText) + '</span>' +
       '<div><button type="submit" class="btn btn-primary btn-sm">Ayarları Kaydet</button></div>' +
       '</form>' +
       '</div>' +
       '<div class="card card-compact">' +
-      '<div class="card-head"><h2 class="card-title">Yedek & PC Aktarımı</h2></div>' +
+      '<div class="card-head">' +
+      '<div>' +
+      '<h2 class="card-title">Uygulama & Güncelleme</h2>' +
+      '<p class="card-meta">Mevcut sürüm: v' + esc(upd.currentVersion) + '</p>' +
+      '</div>' +
+      updBadge +
+      '</div>' +
       '<div class="stack">' +
-      '<p class="text-secondary" style="font-size:12.5px;">Tüm verileriniz telefonunuzda çevrimdışı saklanır. Bilgisayar gerekmez.</p>' +
-      '<div class="backup-actions">' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="share-backup">' + ICONS.share + '<span>Paylaş / Dışa Aktar</span></button>' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="copy-backup">' + ICONS.copy + '<span>Kopyala</span></button>' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-action="trigger-import-file">' + ICONS.upload + '<span>Dosyadan Yükle</span></button>' +
-      '<input type="file" id="import-file-input" accept="application/json,.json" hidden>' +
+      (upd.error ? '<div class="form-error">' + esc(upd.error) + '</div>' : '') +
+      updNotesHTML +
+      (!upd.hasUpdate ? '<p class="text-secondary" style="font-size:12.5px;">Yeni sürüm çıktığında üst barda güncelleme butonu ve nelerin değiştiği görünür.</p>' : '') +
+      '<div class="update-card-actions">' +
+      '<div class="update-card-btns">' +
+      (upd.hasUpdate ? '<button type="button" class="btn btn-primary btn-sm" data-action="open-update-modal">Güncelle</button>' : '') +
+      '<button type="button" class="btn btn-secondary btn-sm' + (upd.checking ? ' btn-spin' : '') + '" data-action="check-update"' + (upd.checking ? ' disabled' : '') + '>' + ICONS.refresh + '<span>' + (upd.checking ? 'Kontrol ediliyor...' : 'Güncellemeleri Kontrol Et') + '</span></button>' +
       '</div>' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="import-json-text">PC yedeğini yapıştır</label>' +
-      '<textarea id="import-json-text" class="textarea" style="min-height:66px;font-family:monospace;font-size:11.5px;" placeholder="{\"subscriptions\": [...]}"></textarea>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-      '<button type="button" class="btn btn-primary btn-sm" data-action="import-json-text">İçe Aktar</button>' +
-      '<button type="button" class="btn btn-ghost btn-sm text-danger" data-action="reset-data">Sıfırla</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm text-danger" data-action="reset-data">Verileri Sıfırla</button>' +
       '</div>' +
       '</div>' +
       '</div>' +

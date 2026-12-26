@@ -40,6 +40,10 @@
         </div>
       </div>
       <div class="mobile-header-actions">
+        <button type="button" class="btn btn-update btn-sm" id="mobile-update-btn" data-action="open-update-modal" hidden>
+          <span class="update-btn-dot" aria-hidden="true"></span>
+          <span>Güncelle</span>
+        </button>
         <button type="button" class="btn-icon btn-icon-bordered" data-action="toggle-theme" aria-label="Temayı değiştir" id="mobile-theme-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>
@@ -116,6 +120,9 @@
   <!-- Bottom Sheet Modal Root -->
   <div id="modal-root" aria-hidden="true"></div>
 
+  <!-- Update Changelog Modal Root -->
+  <div id="update-modal-root" aria-hidden="true"></div>
+
   <!-- Toast Root -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
@@ -124,6 +131,7 @@
   <script defer src="./js/store.js"></script>
   <script defer src="./js/notifications.js"></script>
   <script defer src="./js/sync.js"></script>
+  <script defer src="./js/updater.js"></script>
   <script defer src="./js/modal.js"></script>
   <script defer src="./js/calendar-peel.js"></script>
   <script defer src="./js/views.js"></script>

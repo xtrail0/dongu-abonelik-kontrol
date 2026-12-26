@@ -18,7 +18,7 @@
   };
   let inFlight = null;
   let pushTimer = null;
-  let pollTimer = null;
+  let pendingPush = false;
   const listeners = [];
 
   function hasNativeSessionBridge() {
@@ -462,6 +462,7 @@
         return { ok: false };
       }
 
+      pendingPush = false;
       setStatus({ state: 'synced', lastSyncedAt: Date.now(), error: '', notice: '' });
       return { ok: true, remoteChanged: remoteChanged };
     } catch (e) {
@@ -494,6 +495,7 @@
 
   function schedulePush() {
     if (!session || !session.access_token) return;
+    pendingPush = true;
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
       pushTimer = null;
@@ -504,23 +506,8 @@
   function init() {
     session = loadSession();
     global.addEventListener('online', () => {
-      if (session) syncNow({ silent: true });
+      if (session && pendingPush) syncNow({ silent: true });
     });
-    global.addEventListener('focus', () => {
-      if (session) syncNow({ silent: true });
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && session) {
-        syncNow({ silent: true });
-      }
-    });
-
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(() => {
-      if (session && document.visibilityState === 'visible') {
-        syncNow({ silent: true });
-      }
-    }, 30000);
 
     if (session) {
       syncNow({ silent: true });
