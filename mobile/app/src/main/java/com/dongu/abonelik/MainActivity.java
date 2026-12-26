@@ -351,9 +351,9 @@ public class MainActivity extends Activity {
         public String getAppVersion() {
             try {
                 String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-                return v != null && !v.isEmpty() ? v : "1.1.1";
+                return v != null && !v.isEmpty() ? v : "1.1.2";
             } catch (Exception e) {
-                return "1.1.1";
+                return "1.1.2";
             }
         }
 

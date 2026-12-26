@@ -2067,7 +2067,7 @@
   flex-shrink: 0;
 }
 
-.update-modal-sheet {
+.modal-panel.update-modal-panel {
   max-width: 460px;
 }
 

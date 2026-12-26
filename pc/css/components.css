@@ -2254,7 +2254,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.update-modal-sheet {
+.modal-panel.update-modal-panel {
   max-width: 460px;
 }
 

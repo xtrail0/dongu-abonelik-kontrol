@@ -904,7 +904,7 @@
         ? 'Bildirim izni kapalı. Tarayıcı veya sistem ayarlarından izin verin.'
         : (notifPreview ? 'Sıradaki bildirim: ' + notifPreview : 'Önümüzdeki 60 gün içinde planlanmış aktif ödeme yok.'));
 
-    const upd = Dongu.Updater ? Dongu.Updater.getStatus() : { checking: false, checked: false, hasUpdate: false, currentVersion: '1.1.1', latestVersion: '', notes: [], error: '' };
+    const upd = Dongu.Updater ? Dongu.Updater.getStatus() : { checking: false, checked: false, hasUpdate: false, currentVersion: '1.1.2', latestVersion: '', notes: [], error: '' };
     const updBadge = upd.checking
       ? '<span class="badge badge-warn">Kontrol ediliyor</span>'
       : (upd.hasUpdate

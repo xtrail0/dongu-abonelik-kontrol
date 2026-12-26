@@ -3,7 +3,7 @@
 
   const Dongu = (global.Dongu = global.Dongu || {});
 
-  const FALLBACK_VERSION = '1.1.1';
+  const FALLBACK_VERSION = '1.1.2';
   const PLATFORM = 'mobile';
   const ASSET_NAME = 'Dongu-Mobil.apk';
   const LATEST_API = 'https://api.github.com/repos/xtrail0/dongu-abonelik-kontrol/releases/latest';
@@ -233,9 +233,9 @@
 
     root.innerHTML =
       '<div class="modal-overlay" data-update-action="backdrop">' +
-      '<div class="modal-sheet update-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">' +
-      '<div class="modal-handle-zone" aria-hidden="true"><div class="modal-handle"></div></div>' +
-      '<div class="modal-head">' +
+      '<div class="modal-panel update-modal-panel" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">' +
+      '<div class="modal-grabber-zone" aria-hidden="true"><div class="modal-grabber"></div></div>' +
+      '<div class="modal-header">' +
       '<div>' +
       '<h2 class="modal-title" id="update-modal-title">' + (state.hasUpdate ? 'Yeni Güncelleme Mevcut' : 'Sürüm Bilgisi') + '</h2>' +
       '<div class="update-meta-row">' +
@@ -266,6 +266,10 @@
       '</div>' +
       '</div>';
     root.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => {
+      const ov = root.querySelector('.modal-overlay');
+      if (ov && modalOpen) ov.classList.add('open');
+    });
   }
 
   function openModal() {
@@ -276,10 +280,15 @@
   function closeModal() {
     modalOpen = false;
     const root = document.getElementById('update-modal-root');
-    if (root) {
-      root.innerHTML = '';
-      root.setAttribute('aria-hidden', 'true');
-    }
+    if (!root) return;
+    const ov = root.querySelector('.modal-overlay');
+    if (ov) ov.classList.remove('open');
+    setTimeout(() => {
+      if (!modalOpen) {
+        root.innerHTML = '';
+        root.setAttribute('aria-hidden', 'true');
+      }
+    }, 190);
   }
 
   function isModalOpen() {
