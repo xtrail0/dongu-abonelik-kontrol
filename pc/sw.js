@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dongu-pc-v4';
+const CACHE_NAME = 'dongu-pc-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   './js/catalog.js',
   './js/store.js',
   './js/notifications.js',
+  './js/sync.js',
   './js/modal.js',
   './js/calendar-peel.js',
   './js/views.js',

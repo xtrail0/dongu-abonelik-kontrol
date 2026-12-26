@@ -33,7 +33,8 @@
     subSort: 'next',
     catSearch: '',
     catFilter: 'Tümü',
-    calListSort: 'date'
+    calListSort: 'date',
+    syncAuthMode: 'signin'
   };
 
   function getTheme() {
@@ -654,6 +655,17 @@
         if (Dongu.Notifications) {
           Dongu.Notifications.sendTest();
         }
+      } else if (action === 'set-sync-mode') {
+        ui.syncAuthMode = el.getAttribute('data-mode') === 'signup' ? 'signup' : 'signin';
+        renderMain();
+      } else if (action === 'sync-now') {
+        if (Dongu.Sync) Dongu.Sync.syncNow({ silent: false });
+      } else if (action === 'sync-signout') {
+        if (Dongu.Sync) {
+          Dongu.Sync.signOut().then(() => {
+            toast('Hesaptan çıkış yapıldı. Yerel verileriniz korundu.');
+          });
+        }
       }
     });
 
@@ -710,8 +722,30 @@
       }
     });
 
-    // Settings form submit
+    // Forms submit
     document.addEventListener('submit', (e) => {
+      if (e.target.id === 'sync-auth-form') {
+        e.preventDefault();
+        if (!Dongu.Sync) return;
+        const emailEl = document.getElementById('sync-email');
+        const passEl = document.getElementById('sync-password');
+        const email = emailEl ? emailEl.value : '';
+        const pass = passEl ? passEl.value : '';
+        const mode = e.target.getAttribute('data-mode') === 'signup' ? 'signup' : 'signin';
+        const op = mode === 'signup' ? Dongu.Sync.signUp(email, pass) : Dongu.Sync.signIn(email, pass);
+        op.then((res) => {
+          if (res && res.ok) {
+            if (res.needsConfirmation) {
+              toast('Doğrulama e-postası gönderildi.');
+              ui.syncAuthMode = 'signin';
+              renderMain();
+            } else {
+              toast(mode === 'signup' ? 'Hesap oluşturuldu ve eşitlendi.' : 'Giriş yapıldı ve eşitlendi.');
+            }
+          }
+        });
+        return;
+      }
       if (e.target.id !== 'settings-form') return;
       e.preventDefault();
       const budgetVal = Number(document.getElementById('setting-budget').value);
@@ -789,8 +823,9 @@
     bindEvents();
     bindLiquidNavScrub();
     bindCatalogStickyHeader();
-    Dongu.Store.subscribe(() => {
+    Dongu.Store.subscribe((state, meta) => {
       if (Dongu.Notifications) Dongu.Notifications.sync();
+      if (Dongu.Sync && (!meta || !meta.fromSync)) Dongu.Sync.schedulePush();
       if (Dongu.Modal.isOpen()) {
         pendingRenderAfterModal = true;
         if (ui.view === 'calendar') refreshCalendarInPlace();
@@ -801,8 +836,17 @@
         renderMain();
       }
     });
+    if (Dongu.Sync) {
+      Dongu.Sync.onStatusChange(() => {
+        if (ui.view !== 'analytics' || Dongu.Modal.isOpen()) return;
+        const activeId = document.activeElement ? document.activeElement.id : '';
+        if (activeId === 'sync-email' || activeId === 'sync-password') return;
+        renderMain();
+      });
+    }
     renderMain();
     if (Dongu.Notifications) Dongu.Notifications.init();
+    if (Dongu.Sync) Dongu.Sync.init();
     requestAnimationFrame(() => syncMobileNavPill(false));
     registerServiceWorker();
   }

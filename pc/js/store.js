@@ -161,7 +161,8 @@
         notes: 'Örnek abonelik — dilediğiniz gibi düzenleyebilir veya silebilirsiniz.',
         status: 'active',
         customColor: '#1DB954',
-        isDemo: true
+        isDemo: true,
+        updatedAt: 1
       },
       {
         id: 'demo-youtube',
@@ -177,7 +178,8 @@
         notes: 'Reklamsız izleme ve YouTube Music dahil.',
         status: 'active',
         customColor: '#FF0000',
-        isDemo: true
+        isDemo: true,
+        updatedAt: 1
       },
       {
         id: 'demo-gemini',
@@ -193,7 +195,8 @@
         notes: 'Google One bulut depolama ve Gemini Pro erişimi.',
         status: 'active',
         customColor: '#1A73E8',
-        isDemo: true
+        isDemo: true,
+        updatedAt: 1
       },
       {
         id: 'demo-xbox',
@@ -209,7 +212,8 @@
         notes: 'PC oyun kütüphanesi.',
         status: 'active',
         customColor: '#107C10',
-        isDemo: true
+        isDemo: true,
+        updatedAt: 1
       },
       {
         id: 'demo-discord',
@@ -225,7 +229,8 @@
         notes: 'HD yayın ve sunucu takviyeleri.',
         status: 'active',
         customColor: '#5865F2',
-        isDemo: true
+        isDemo: true,
+        updatedAt: 1
       }
     ];
   }
@@ -250,6 +255,10 @@
     const cycle = CYCLE_LABELS[raw.cycle] ? raw.cycle : 'monthly';
     const status = raw.status === 'paused' ? 'paused' : 'active';
 
+    const isDemo = Boolean(raw.isDemo);
+    const tsRaw = Number(raw.updatedAt);
+    const updatedAt = Number.isFinite(tsRaw) && tsRaw > 0 ? Math.floor(tsRaw) : (isDemo ? 1 : Date.now());
+
     return {
       id: raw.id ? String(raw.id) : genId(),
       brandId: raw.brandId ? String(raw.brandId) : '',
@@ -264,7 +273,8 @@
       notes: String(raw.notes || '').trim().slice(0, 400),
       status: status,
       customColor: String(raw.customColor || '#0F766E'),
-      isDemo: Boolean(raw.isDemo)
+      isDemo: isDemo,
+      updatedAt: updatedAt
     };
   }
 
@@ -297,13 +307,28 @@
     };
   }
 
+  const TOMBSTONE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
+  function sanitizeTombstones(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    const minTs = Date.now() - TOMBSTONE_MAX_AGE_MS;
+    Object.keys(raw).forEach((id) => {
+      const ts = Number(raw[id]);
+      if (id && Number.isFinite(ts) && ts >= minTs) out[id] = Math.floor(ts);
+    });
+    return out;
+  }
+
   function loadState() {
     try {
       const raw = global.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         const fresh = {
           subscriptions: buildDemoSubscriptions(),
-          settings: sanitizeSettings(DEFAULT_SETTINGS)
+          tombstones: {},
+          settings: sanitizeSettings(DEFAULT_SETTINGS),
+          settingsUpdatedAt: 0
         };
         saveState(fresh);
         return fresh;
@@ -312,14 +337,19 @@
       const subs = Array.isArray(parsed.subscriptions)
         ? parsed.subscriptions.map(sanitizeSub).filter(Boolean)
         : [];
+      const sTs = Number(parsed.settingsUpdatedAt);
       return {
         subscriptions: subs,
-        settings: sanitizeSettings(parsed.settings)
+        tombstones: sanitizeTombstones(parsed.tombstones),
+        settings: sanitizeSettings(parsed.settings),
+        settingsUpdatedAt: Number.isFinite(sTs) && sTs > 0 ? Math.floor(sTs) : 0
       };
     } catch (err) {
       return {
         subscriptions: buildDemoSubscriptions(),
-        settings: sanitizeSettings(DEFAULT_SETTINGS)
+        tombstones: {},
+        settings: sanitizeSettings(DEFAULT_SETTINGS),
+        settingsUpdatedAt: 0
       };
     }
   }
@@ -335,10 +365,11 @@
   let state = loadState();
   const listeners = [];
 
-  function notify() {
+  function notify(meta) {
     saveState(state);
+    const info = meta || {};
     for (let i = 0; i < listeners.length; i++) {
-      try { listeners[i](state); } catch (err) { /* noop */ }
+      try { listeners[i](state, info); } catch (err) { /* noop */ }
     }
   }
 
@@ -597,11 +628,17 @@
   }
 
   function addSubscription(data) {
-    const clean = sanitizeSub(Object.assign({}, data, { id: genId(), isDemo: false }));
+    const now = Date.now();
+    const id = genId();
+    const clean = sanitizeSub(Object.assign({}, data, { id: id, isDemo: false, updatedAt: now }));
     if (!clean) return { ok: false, error: 'Lütfen geçerli bir abonelik adı ve fiyat girin.' };
+    const nextTombs = Object.assign({}, state.tombstones);
+    delete nextTombs[id];
     state = {
       subscriptions: [clean].concat(state.subscriptions),
-      settings: state.settings
+      tombstones: nextTombs,
+      settings: state.settings,
+      settingsUpdatedAt: state.settingsUpdatedAt
     };
     notify();
     return { ok: true, subscription: clean };
@@ -610,12 +647,19 @@
   function updateSubscription(id, patch) {
     const idx = state.subscriptions.findIndex((s) => s.id === id);
     if (idx === -1) return { ok: false, error: 'Abonelik bulunamadı.' };
-    const merged = Object.assign({}, state.subscriptions[idx], patch, { id: id, isDemo: false });
+    const merged = Object.assign({}, state.subscriptions[idx], patch, { id: id, isDemo: false, updatedAt: Date.now() });
     const clean = sanitizeSub(merged);
     if (!clean) return { ok: false, error: 'Lütfen geçerli bilgiler girin.' };
     const copy = state.subscriptions.slice();
     copy[idx] = clean;
-    state = { subscriptions: copy, settings: state.settings };
+    const nextTombs = Object.assign({}, state.tombstones);
+    delete nextTombs[id];
+    state = {
+      subscriptions: copy,
+      tombstones: nextTombs,
+      settings: state.settings,
+      settingsUpdatedAt: state.settingsUpdatedAt
+    };
     notify();
     return { ok: true, subscription: clean };
   }
@@ -626,8 +670,15 @@
     const nextStatus = sub.status === 'active' ? 'paused' : 'active';
     const idx = state.subscriptions.findIndex((s) => s.id === id);
     const copy = state.subscriptions.slice();
-    copy[idx] = Object.assign({}, sub, { status: nextStatus });
-    state = { subscriptions: copy, settings: state.settings };
+    copy[idx] = Object.assign({}, sub, { status: nextStatus, isDemo: false, updatedAt: Date.now() });
+    const nextTombs = Object.assign({}, state.tombstones);
+    delete nextTombs[id];
+    state = {
+      subscriptions: copy,
+      tombstones: nextTombs,
+      settings: state.settings,
+      settingsUpdatedAt: state.settingsUpdatedAt
+    };
     notify();
     return copy[idx];
   }
@@ -635,18 +686,29 @@
   function deleteSubscription(id) {
     const exists = state.subscriptions.some((s) => s.id === id);
     if (!exists) return false;
+    const nextTombs = Object.assign({}, state.tombstones);
+    nextTombs[id] = Date.now();
     state = {
       subscriptions: state.subscriptions.filter((s) => s.id !== id),
-      settings: state.settings
+      tombstones: nextTombs,
+      settings: state.settings,
+      settingsUpdatedAt: state.settingsUpdatedAt
     };
     notify();
     return true;
   }
 
   function clearDemoSubscriptions() {
+    const now = Date.now();
+    const nextTombs = Object.assign({}, state.tombstones);
+    state.subscriptions.forEach((s) => {
+      if (s.isDemo) nextTombs[s.id] = now;
+    });
     state = {
       subscriptions: state.subscriptions.filter((s) => !s.isDemo),
-      settings: Object.assign({}, state.settings, { demoBannerDismissed: true })
+      tombstones: nextTombs,
+      settings: Object.assign({}, state.settings, { demoBannerDismissed: true }),
+      settingsUpdatedAt: now
     };
     notify();
   }
@@ -654,7 +716,9 @@
   function dismissDemoBanner() {
     state = {
       subscriptions: state.subscriptions,
-      settings: Object.assign({}, state.settings, { demoBannerDismissed: true })
+      tombstones: state.tombstones,
+      settings: Object.assign({}, state.settings, { demoBannerDismissed: true }),
+      settingsUpdatedAt: Date.now()
     };
     notify();
   }
@@ -664,19 +728,139 @@
       rates: Object.assign({}, state.settings.rates, patch && patch.rates),
       notifications: Object.assign({}, state.settings.notifications, patch && patch.notifications)
     }));
-    state = { subscriptions: state.subscriptions, settings: next };
-    notify();
+    const syncableTouched = Boolean(
+      patch && (
+        Object.prototype.hasOwnProperty.call(patch, 'monthlyBudget') ||
+        Object.prototype.hasOwnProperty.call(patch, 'rates') ||
+        Object.prototype.hasOwnProperty.call(patch, 'showPausedInCalendar') ||
+        Object.prototype.hasOwnProperty.call(patch, 'demoBannerDismissed')
+      )
+    );
+    state = {
+      subscriptions: state.subscriptions,
+      tombstones: state.tombstones,
+      settings: next,
+      settingsUpdatedAt: syncableTouched ? Date.now() : state.settingsUpdatedAt
+    };
+    notify(syncableTouched ? undefined : { fromSync: true });
     return next;
+  }
+
+  function getSyncPayload() {
+    return {
+      version: 2,
+      subscriptions: state.subscriptions.slice(),
+      tombstones: sanitizeTombstones(state.tombstones),
+      settings: {
+        monthlyBudget: state.settings.monthlyBudget,
+        rates: Object.assign({}, state.settings.rates),
+        showPausedInCalendar: state.settings.showPausedInCalendar,
+        demoBannerDismissed: state.settings.demoBannerDismissed
+      },
+      settingsUpdatedAt: state.settingsUpdatedAt || 0
+    };
+  }
+
+  function mergeRemotePayload(remote) {
+    if (!remote || typeof remote !== 'object') return { changed: false };
+    const remoteSubs = Array.isArray(remote.subscriptions)
+      ? remote.subscriptions.map(sanitizeSub).filter(Boolean)
+      : [];
+    const remoteTombs = sanitizeTombstones(remote.tombstones);
+    const remoteSettingsTs = Number.isFinite(Number(remote.settingsUpdatedAt)) ? Math.floor(Number(remote.settingsUpdatedAt)) : 0;
+
+    const localOnlyDemos =
+      state.subscriptions.length > 0 &&
+      state.subscriptions.every((s) => s.isDemo) &&
+      Object.keys(state.tombstones || {}).length === 0 &&
+      (state.settingsUpdatedAt || 0) === 0;
+    const remoteHasData =
+      remoteSubs.length > 0 ||
+      Object.keys(remoteTombs).length > 0 ||
+      remoteSettingsTs > 0;
+
+    const localSubMap = {};
+    if (!(localOnlyDemos && remoteHasData)) {
+      state.subscriptions.forEach((s) => { localSubMap[s.id] = s; });
+    }
+    const remoteSubMap = {};
+    remoteSubs.forEach((s) => { remoteSubMap[s.id] = s; });
+
+    const localTombs = sanitizeTombstones(state.tombstones);
+    const allIds = {};
+    Object.keys(localSubMap).forEach((id) => { allIds[id] = true; });
+    Object.keys(remoteSubMap).forEach((id) => { allIds[id] = true; });
+    Object.keys(localTombs).forEach((id) => { allIds[id] = true; });
+    Object.keys(remoteTombs).forEach((id) => { allIds[id] = true; });
+
+    const mergedSubs = [];
+    const mergedTombs = {};
+
+    Object.keys(allIds).forEach((id) => {
+      const ls = localSubMap[id];
+      const rs = remoteSubMap[id];
+      const lt = localTombs[id] || 0;
+      const rt = remoteTombs[id] || 0;
+      const maxTomb = Math.max(lt, rt);
+
+      let winnerSub = null;
+      let maxSubTs = 0;
+      if (ls && (!rs || (ls.updatedAt || 0) >= (rs.updatedAt || 0))) {
+        winnerSub = ls;
+        maxSubTs = ls.updatedAt || 0;
+      } else if (rs) {
+        winnerSub = rs;
+        maxSubTs = rs.updatedAt || 0;
+      }
+
+      if (maxTomb > 0 && maxTomb >= maxSubTs) {
+        mergedTombs[id] = maxTomb;
+      } else if (winnerSub) {
+        mergedSubs.push(winnerSub);
+      }
+    });
+
+    mergedSubs.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || a.name.localeCompare(b.name, 'tr'));
+
+    let nextSettings = state.settings;
+    let nextSettingsTs = state.settingsUpdatedAt || 0;
+    if (remote.settings && typeof remote.settings === 'object' && remoteSettingsTs > nextSettingsTs) {
+      nextSettings = sanitizeSettings(Object.assign({}, state.settings, {
+        monthlyBudget: remote.settings.monthlyBudget,
+        rates: remote.settings.rates || state.settings.rates,
+        showPausedInCalendar: remote.settings.showPausedInCalendar,
+        demoBannerDismissed: remote.settings.demoBannerDismissed,
+        notifications: state.settings.notifications
+      }));
+      nextSettingsTs = remoteSettingsTs;
+    }
+
+    const beforeSig = JSON.stringify({ s: state.subscriptions, t: state.tombstones, st: state.settings, sts: state.settingsUpdatedAt });
+    const afterSig = JSON.stringify({ s: mergedSubs, t: mergedTombs, st: nextSettings, sts: nextSettingsTs });
+    const changed = beforeSig !== afterSig;
+
+    if (changed) {
+      state = {
+        subscriptions: mergedSubs,
+        tombstones: mergedTombs,
+        settings: nextSettings,
+        settingsUpdatedAt: nextSettingsTs
+      };
+      notify({ fromSync: true });
+    }
+    return { changed: changed };
   }
 
   function exportJSON() {
     return JSON.stringify(
       {
         app: 'dongu',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         subscriptions: state.subscriptions,
-        settings: state.settings
+        tombstones: state.tombstones,
+        settings: state.settings,
+        settingsUpdatedAt: state.settingsUpdatedAt
       },
       null,
       2
@@ -689,9 +873,15 @@
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.subscriptions)) {
         return { ok: false, error: 'Geçersiz yedek formatı. "subscriptions" listesi bulunamadı.' };
       }
-      const subs = parsed.subscriptions.map(sanitizeSub).filter(Boolean);
+      const now = Date.now();
+      const subs = parsed.subscriptions.map((raw) => sanitizeSub(Object.assign({}, raw, { updatedAt: raw && raw.updatedAt ? raw.updatedAt : now }))).filter(Boolean);
       const settings = sanitizeSettings(parsed.settings || state.settings);
-      state = { subscriptions: subs, settings: settings };
+      state = {
+        subscriptions: subs,
+        tombstones: sanitizeTombstones(parsed.tombstones),
+        settings: settings,
+        settingsUpdatedAt: now
+      };
       notify();
       return { ok: true, count: subs.length };
     } catch (err) {
@@ -700,9 +890,16 @@
   }
 
   function resetAllData(withDemos) {
+    const now = Date.now();
+    const nextTombs = Object.assign({}, state.tombstones);
+    state.subscriptions.forEach((s) => {
+      if (!s.isDemo) nextTombs[s.id] = now;
+    });
     state = {
       subscriptions: withDemos ? buildDemoSubscriptions() : [],
-      settings: sanitizeSettings(DEFAULT_SETTINGS)
+      tombstones: nextTombs,
+      settings: sanitizeSettings(DEFAULT_SETTINGS),
+      settingsUpdatedAt: now
     };
     notify();
   }
@@ -746,6 +943,8 @@
     clearDemoSubscriptions: clearDemoSubscriptions,
     dismissDemoBanner: dismissDemoBanner,
     updateSettings: updateSettings,
+    getSyncPayload: getSyncPayload,
+    mergeRemotePayload: mergeRemotePayload,
     exportJSON: exportJSON,
     importJSON: importJSON,
     resetAllData: resetAllData

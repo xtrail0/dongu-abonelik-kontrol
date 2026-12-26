@@ -19,7 +19,9 @@
     share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17.3 9.2 4.2 4.2 0 0 1 17.5 19z"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>'
   };
 
   function getCountdownBadge(daysUntil) {
@@ -677,9 +679,60 @@
   /* =========================================================
      5. ANALYTICS & SETTINGS (OFFLINE + NATIVE SHARE)
      ========================================================= */
-  function renderAnalytics() {
+  function renderAnalytics(ui) {
     const Store = Dongu.Store;
     const settings = Store.getSettings();
+    const syncSt = Dongu.Sync ? Dongu.Sync.getStatus() : { signedIn: false, email: '', state: 'idle', lastSyncedAt: 0, error: '', notice: '' };
+    const authMode = ui && ui.syncAuthMode === 'signup' ? 'signup' : 'signin';
+    const syncBadge = !syncSt.signedIn
+      ? '<span class="badge badge-neutral">Bağlı Değil</span>'
+      : (syncSt.state === 'syncing'
+        ? '<span class="badge badge-warn">Eşitleniyor...</span>'
+        : (syncSt.state === 'offline'
+          ? '<span class="badge badge-neutral">Çevrimdışı</span>'
+          : (syncSt.state === 'error'
+            ? '<span class="badge badge-danger">Hata</span>'
+            : '<span class="badge badge-accent">Eşitlendi</span>')));
+    const lastSyncText = syncSt.lastSyncedAt > 0
+      ? 'Son eşitleme: ' + new Date(syncSt.lastSyncedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+      : 'Henüz eşitlenmedi';
+    const syncBodyHTML = syncSt.signedIn
+      ? '<div class="stack">' +
+        (syncSt.error ? '<div class="form-error">' + esc(syncSt.error) + '</div>' : '') +
+        '<div class="sync-user-row">' +
+        '<div>' +
+        '<div class="sync-user-email">' + esc(syncSt.email) + '</div>' +
+        '<div class="sync-user-meta">' + esc(lastSyncText) + '</div>' +
+        '</div>' +
+        '<div class="sync-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="sync-now"' + (syncSt.state === 'syncing' ? ' disabled' : '') + '>' + ICONS.refresh + '<span>Şimdi Eşitle</span></button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="sync-signout">Çıkış Yap</button>' +
+        '</div>' +
+        '</div>' +
+        '<p class="field-hint">Eklediğiniz ve sildiğiniz abonelikler aynı hesapla giriş yapılan PC ve telefon arasında otomatik eşitlenir.</p>' +
+        '</div>'
+      : '<div class="stack">' +
+        '<div class="sync-mode-tabs" role="tablist" aria-label="Hesap modu">' +
+        '<button type="button" class="sync-mode-tab' + (authMode === 'signin' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signin">Giriş Yap</button>' +
+        '<button type="button" class="sync-mode-tab' + (authMode === 'signup' ? ' active' : '') + '" data-action="set-sync-mode" data-mode="signup">Kayıt Ol</button>' +
+        '</div>' +
+        (syncSt.error ? '<div class="form-error">' + esc(syncSt.error) + '</div>' : '') +
+        (syncSt.notice ? '<div class="sync-notice">' + esc(syncSt.notice) + '</div>' : '') +
+        '<form id="sync-auth-form" class="stack" data-mode="' + authMode + '">' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="sync-email">E-posta</label>' +
+        '<input type="email" id="sync-email" name="email" class="input" placeholder="ornek@mail.com" autocomplete="email" required>' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="sync-password">Şifre</label>' +
+        '<input type="password" id="sync-password" name="password" class="input" placeholder="En az 6 karakter" minlength="6" autocomplete="' + (authMode === 'signup' ? 'new-password' : 'current-password') + '" required>' +
+        '</div>' +
+        '<div class="sync-actions">' +
+        '<button type="submit" class="btn btn-primary btn-sm"' + (syncSt.state === 'syncing' ? ' disabled' : '') + '>' + ICONS.cloud + '<span>' + (syncSt.state === 'syncing' ? 'İşleniyor...' : (authMode === 'signup' ? 'Hesap Oluştur ve Bağla' : 'Giriş Yap ve Eşitle')) + '</span></button>' +
+        '</div>' +
+        '</form>' +
+        '<p class="field-hint">Kendi hesabınızla giriş yaparak PC ve telefon arasında otomatik eşitleme açabilirsiniz.</p>' +
+        '</div>';
     const metrics = Store.getSummaryMetrics();
     const bars = Store.get12MonthProjection();
     const categories = Store.getCategoryBreakdown();
@@ -762,6 +815,16 @@
       '<div class="card card-compact">' +
       '<div class="card-head"><h2 class="card-title">Kategori Dağılımı</h2><span class="card-meta">Aylık TRY</span></div>' +
       catBreakdownHTML +
+      '</div>' +
+      '<div class="card card-compact sync-card">' +
+      '<div class="card-head">' +
+      '<div>' +
+      '<h2 class="card-title">Bulut Senkronu</h2>' +
+      '<p class="card-meta">PC ↔ Mobil otomatik eşitleme</p>' +
+      '</div>' +
+      syncBadge +
+      '</div>' +
+      syncBodyHTML +
       '</div>' +
       '<div class="card card-compact notif-card">' +
       '<div class="card-head">' +

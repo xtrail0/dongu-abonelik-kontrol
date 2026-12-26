@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private static final String PREFS_NAME = "dongu_mobile_prefs";
     private static final String KEY_STATE = "state_json";
     private static final String KEY_THEME = "theme_mode";
+    private static final String KEY_SYNC_SESSION = "sync_session_json";
     private static final int FILE_CHOOSER_REQUEST = 4091;
     private static final int NOTIF_PERMISSION_REQUEST = 4092;
 
@@ -307,6 +308,16 @@ public class MainActivity extends Activity {
             if ("dark".equals(theme) || "light".equals(theme)) {
                 prefs.edit().putString(KEY_THEME, theme).apply();
             }
+        }
+
+        @JavascriptInterface
+        public String loadSyncSession() {
+            return prefs.getString(KEY_SYNC_SESSION, "");
+        }
+
+        @JavascriptInterface
+        public void saveSyncSession(String json) {
+            prefs.edit().putString(KEY_SYNC_SESSION, json != null ? json : "").apply();
         }
 
         @JavascriptInterface

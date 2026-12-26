@@ -80,6 +80,11 @@ const ASSETS: &[EmbeddedAsset] = &[
         bytes: include_bytes!("../../js/notifications.js"),
     },
     EmbeddedAsset {
+        path: "js/sync.js",
+        mime: "application/javascript; charset=utf-8",
+        bytes: include_bytes!("../../js/sync.js"),
+    },
+    EmbeddedAsset {
         path: "js/modal.js",
         mime: "application/javascript; charset=utf-8",
         bytes: include_bytes!("../../js/modal.js"),

@@ -22,7 +22,8 @@ Popüler dijital aboneliklerini tek yerden takip etmeni sağlayan, **%100 çevri
   - Windows PC: Yerel Windows bildirimi (`ToastNotificationManager` + `NotifyIcon` yedeği).
 - **Aydınlık & Karanlık Mod:** Warm alabaster gündüz ve matte obsidian karanlık tema.
 - **Mobil Odaklı Deneyim:** Liquid Glass kayan alt bar (sürükleme yay animasyonlu), sabit spiral takvim + bağımsız kaydırılabilen aylık liste, kaydırınca başlıkla birleşik kapanıp açılan katalog arama barı, sürükleyerek kapatılan alt pencereler.
-- **Yedekleme & PC ↔ Mobil Aktarım:** JSON dışa/içe aktarma, kopyala-yapıştır ve Android paylaşım menüsü.
+- **Otomatik Bulut Senkronizasyonu (PC ↔ Mobil):** Analiz sekmesinden e-posta + şifre ile ücretsiz hesap oluşturup giriş yaptığınızda verileriniz **Supabase** üzerinden kullanıcı başına izole (RLS) olarak iki yönlü ve çakışma korumalı eşitlenir. Bildirim saati her cihazda ayrı tutulur.
+- **Yedekleme & Manuel Aktarım:** JSON dışa/içe aktarma, kopyala-yapıştır ve Android paylaşım menüsü.
 
 ## Klasör Yapısı
 
